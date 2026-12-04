@@ -19,12 +19,12 @@ jobs:
       - name: shellcheck
         run: |
           shopt -s nullglob
-          files=(ci/*.sh backup/hooks/*.sh)
+          files=(ci/*.sh backup/hooks/*.sh certbot/*.sh)
           if [ "${#files[@]}" -gt 0 ]; then shellcheck "${files[@]}"; fi
       - name: bats
         run: |
           dirs=()
-          for d in ci/tests backup/tests; do [ -d "$d" ] && dirs+=("$d"); done
+          for d in ci/tests backup/tests certbot/tests; do [ -d "$d" ] && dirs+=("$d"); done
           bats "${dirs[@]}"
 
   compose:

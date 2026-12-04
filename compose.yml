@@ -26,8 +26,14 @@ networks:
   # coturn: rede própria (relay de mídia; não fala com os outros serviços).
   turn:
     name: turn
+  # Rede do socket-proxy (stack compose.ops.yml); o certbot a usa para reiniciar o coturn.
+  ops-internal:
+    external: true
+    name: ops-internal
 
 volumes:
+  # Desafios ACME: o certbot escreve, o nginx serve na porta 80.
+  acme-webroot:
   nextcloud_config:
     external: true
   nextcloud_database:
@@ -51,6 +57,7 @@ services:
       - ./proxy/templates:/etc/nginx/templates:ro
       - ./proxy/snippets:/etc/nginx/snippets:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
+      - acme-webroot:/var/www/acme:ro
     environment:
       DOMAIN: ${DOMAIN}
       COLLABORA_PORT: "9980"
@@ -267,3 +274,21 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
     environment:
       TALK_TURN_SECRET: ${TALK_TURN_SECRET:?defina TALK_TURN_SECRET}
+
+  certbot:
+    image: certbot/certbot:v5.10.0
+    container_name: certbot
+    restart: unless-stopped
+    # Tenta renovar a cada 12h; o deploy-hook reinicia o coturn quando há certificado novo
+    # (o nginx já recarrega sozinho a cada 6h).
+    entrypoint: >-
+      /bin/sh -c 'trap exit TERM; while :; do
+      certbot renew --webroot -w /var/www/acme --deploy-hook /hooks/deploy-hook.sh;
+      sleep 12h & wait $$!; done'
+    networks:
+      - proxy
+      - ops-internal
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt
+      - acme-webroot:/var/www/acme
+      - ./certbot/deploy-hook.sh:/hooks/deploy-hook.sh:ro
