@@ -32,12 +32,13 @@ jobs:
           base=https://github.com/gitleaks/gitleaks/releases/download
           curl -sSfL "${base}/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | sudo tar -xz -C /usr/local/bin gitleaks
-      - name: Fixture ainda é detectado (a allowlist não pode engoli-lo)
+      - name: Fixture gerado é detectado pelas regras padrão
         run: |
+          ci/make-leak-fixture.sh "$RUNNER_TEMP/leak"
           rc=0
-          gitleaks detect --no-git --source ci/fixtures/leak --redact || rc=$?
+          gitleaks detect --no-git --source "$RUNNER_TEMP/leak" --redact || rc=$?
           test "$rc" -eq 1
-      # Lê .gitleaks.toml (ignora só ci/fixtures/leak/) e varre todos os commits.
+      # Lê .gitleaks.toml (regras padrão, sem exceções) e varre todos os commits.
       - run: gitleaks detect --source . --verbose --redact
 
   trivy:
