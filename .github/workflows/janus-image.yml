@@ -16,6 +16,11 @@ permissions:
   contents: read
   packages: write
 
+# Publicações em fila (sem cancelar uma que já está enviando a imagem).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   # renovate: datasource=github-tags depName=strukturag/nextcloud-spreed-signaling
   SIGNALING_TAG: v2.2.0

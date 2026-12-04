@@ -19,6 +19,11 @@ permissions:
   contents: read
   packages: write
 
+# Publicações em fila (sem cancelar uma que já está enviando a imagem).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   IMAGE: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest
 
