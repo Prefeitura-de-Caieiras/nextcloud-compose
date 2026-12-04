@@ -1,0 +1,235 @@
+# Exceções do Trivy (security.yml, --ignorefile). Todas têm prazo (expired_at) de no máximo 30 dias
+# a partir de 2026-12-04 e valem só para o pacote indicado. Cada uma é um CRITICAL com correção já
+# publicada, mas ainda não presente na tag fixada das imagens upstream (o Renovate abre PR quando
+# sair tag nova). Ao vencer, o job volta a falhar e a lista deve ser revista.
+# Verificado em 2026-12-04 (nginx:1.30.2-alpine também ainda traz brotli-libs 1.2.0-r0).
+# O scanner de segredos fica desligado (--scanners vuln): falso positivo em bundles JS de terceiros.
+vulnerabilities:
+  - id: CVE-2024-24790
+    purls: ["pkg:golang/stdlib"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2025-68121
+    purls: ["pkg:golang/stdlib"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-111497
+    purls: ["pkg:apk/alpine/brotli-libs"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-111497
+    purls: ["pkg:deb/debian/libbrotli1"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-118333
+    purls: ["pkg:deb/debian/chromium"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-118333
+    purls: ["pkg:deb/debian/chromium-common"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-118337
+    purls: ["pkg:deb/debian/chromium"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-118337
+    purls: ["pkg:deb/debian/chromium-common"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-119618
+    purls: ["pkg:deb/debian/apache2"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-119618
+    purls: ["pkg:deb/debian/apache2-bin"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-119618
+    purls: ["pkg:deb/debian/apache2-data"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-119618
+    purls: ["pkg:deb/debian/apache2-utils"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-13221
+    purls: ["pkg:deb/debian/libperl5.40"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-13221
+    purls: ["pkg:deb/debian/perl"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-13221
+    purls: ["pkg:deb/debian/perl-base"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-13221
+    purls: ["pkg:deb/debian/perl-modules-5.40"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-137199
+    purls: ["pkg:npm/cross-spawn"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-20884
+    purls: ["pkg:deb/debian/libraw23t64"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-24450
+    purls: ["pkg:deb/debian/libraw23t64"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-24660
+    purls: ["pkg:deb/debian/libraw23t64"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-41242
+    purls: ["pkg:npm/protobufjs"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-42216
+    purls: ["pkg:deb/debian/libopenexr-3-1-30"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-42217
+    purls: ["pkg:deb/debian/libopenexr-3-1-30"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-42496
+    purls: ["pkg:deb/debian/libperl5.40"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-42496
+    purls: ["pkg:deb/debian/perl"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-42496
+    purls: ["pkg:deb/debian/perl-base"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-42496
+    purls: ["pkg:deb/debian/perl-modules-5.40"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-54133
+    purls: ["pkg:composer/mtdowling/jmespath.php"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56367
+    purls: ["pkg:deb/debian/imagemagick-7-common"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56367
+    purls: ["pkg:deb/debian/libmagickcore-7.q16-10"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56367
+    purls: ["pkg:deb/debian/libmagickcore-7.q16-10-extra"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56367
+    purls: ["pkg:deb/debian/libmagickwand-7.q16-10"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56372
+    purls: ["pkg:deb/debian/imagemagick-7-common"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56372
+    purls: ["pkg:deb/debian/libmagickcore-7.q16-10"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56372
+    purls: ["pkg:deb/debian/libmagickcore-7.q16-10-extra"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-56372
+    purls: ["pkg:deb/debian/libmagickwand-7.q16-10"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:apk/alpine/glib"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/girepository-tools"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libgio-2.0-dev"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libgio-2.0-dev-bin"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libgirepository-2.0-0"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libglib2.0-0t64"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libglib2.0-bin"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libglib2.0-data"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libglib2.0-dev"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-58016
+    purls: ["pkg:deb/debian/libglib2.0-dev-bin"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-59873
+    purls: ["pkg:npm/tar"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-77414
+    purls: ["pkg:npm/jsonata"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-77415
+    purls: ["pkg:npm/jsonata"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-8376
+    purls: ["pkg:deb/debian/libperl5.40"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-8376
+    purls: ["pkg:deb/debian/perl"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-8376
+    purls: ["pkg:deb/debian/perl-base"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-8376
+    purls: ["pkg:deb/debian/perl-modules-5.40"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-90711
+    purls: ["pkg:npm/proxy-addr"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-98432
+    purls: ["pkg:deb/debian/linux-libc-dev"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-99083
+    purls: ["pkg:deb/debian/linux-libc-dev"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03
+  - id: CVE-2026-99362
+    purls: ["pkg:deb/debian/linux-libc-dev"]
+    statement: "correção publicada; aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-03

@@ -25,8 +25,14 @@ jobs:
         env:
           GITLEAKS_VERSION: 8.30.0
         run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+          base=https://github.com/gitleaks/gitleaks/releases/download
+          curl -sSfL "${base}/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Fixture ainda é detectado (a allowlist não pode engoli-lo)
+        run: |
+          rc=0
+          gitleaks detect --no-git --source ci/fixtures/leak --redact || rc=$?
+          test "$rc" -eq 1
       # Lê .gitleaks.toml (ignora só ci/fixtures/leak/) e varre todos os commits.
       - run: gitleaks detect --source . --verbose --redact
 
@@ -47,21 +53,26 @@ jobs:
       - name: Listar imagens publicadas das stacks
         run: |
           ci/fake-env.sh
-          docker compose --env-file .env -f compose.yml -f compose.ops.yml -f ops/portainer/compose.yml config --images \
+          docker compose --env-file .env -f compose.yml -f compose.ops.yml \
+            -f ops/portainer/compose.yml config --images \
             | grep -v '^ghcr.io/prefeitura-de-caieiras/' | sort -u > images.txt
           cat images.txt
       - name: Instalar Trivy
         env:
           TRIVY_VERSION: 0.70.0
         run: |
-          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+          base=https://github.com/aquasecurity/trivy/releases/download
+          curl -sSfL "${base}/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
             | sudo tar -xz -C /usr/local/bin trivy
       - name: Trivy
         run: |
+          # Só vulnerabilidades: o scanner de segredos do Trivy dá falso positivo em bundles JS de terceiros
+          # (Portainer, Nextcloud); os segredos do repositório são cobertos pelo job gitleaks.
           status=0
           for image in $(cat images.txt) local/nextcloud-backrest:scan local/janus:scan; do
             echo "::group::trivy $image"
-            trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$image" || status=1
+            trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 \
+              --scanners vuln --ignorefile .trivyignore.yaml "$image" || status=1
             echo "::endgroup::"
           done
           exit "$status"
