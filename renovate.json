@@ -1,0 +1,108 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "America/Sao_Paulo",
+  "dockerfile": { "enabled": true },
+  "docker-compose": { "enabled": true },
+  "platformAutomerge": true,
+  "customManagers": [
+    {
+      "description": "Tag do strukturag/nextcloud-spreed-signaling usada para construir o Janus (janus-image.yml, via comentario renovate)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/janus-image\\.yml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+SIGNALING_TAG: (?<currentValue>v\\S+)"
+      ]
+    },
+    {
+      "description": "Tag do signaling no build: de compose.ci.yml",
+      "customType": "regex",
+      "managerFilePatterns": ["/^compose\\.ci\\.yml$/"],
+      "matchStrings": [
+        "nextcloud-spreed-signaling\\.git#(?<currentValue>v[^:\\s]+):"
+      ],
+      "depNameTemplate": "strukturag/nextcloud-spreed-signaling",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "description": "Tag da imagem ghcr janus em compose.yml (<janus>-spreed<signaling>)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^compose\\.yml$/"],
+      "matchStrings": [
+        "image: ghcr\\.io/prefeitura-de-caieiras/janus:[^\\s-]+-spreed(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "strukturag/nextcloud-spreed-signaling",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "Tag da imagem nextcloud-backrest (GHCR) em compose.ops.yml, acompanha o FROM de backup/Dockerfile",
+      "customType": "regex",
+      "managerFilePatterns": ["/^compose\\.ops\\.yml$/"],
+      "matchStrings": [
+        "image: ghcr\\.io/prefeitura-de-caieiras/nextcloud-backrest:(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "garethgeorge/backrest",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Imagens proprias no GHCR ainda nao existem/nao sao consultaveis; a versao vem dos gerenciadores personalizados",
+      "matchPackageNames": ["ghcr.io/prefeitura-de-caieiras/**"],
+      "enabled": false
+    },
+    {
+      "description": "Janus: tag do upstream atualizada junto em todos os lugares, num unico PR, sem automerge (construido do codigo-fonte)",
+      "matchPackageNames": ["strukturag/nextcloud-spreed-signaling"],
+      "matchDatasources": ["github-tags"],
+      "groupName": "janus (nextcloud-spreed-signaling upstream)",
+      "automerge": false,
+      "labels": ["revisão-manual"]
+    },
+    {
+      "description": "Backrest: FROM do Dockerfile e imagem no compose.ops.yml juntos",
+      "matchPackageNames": ["garethgeorge/backrest"],
+      "groupName": "backrest"
+    },
+    {
+      "matchPackageNames": ["nextcloud", "postgres"],
+      "matchDatasources": ["docker"],
+      "automerge": false,
+      "labels": ["revisão-manual"]
+    },
+    {
+      "description": "Upgrade de major do Postgres só por runbook",
+      "matchPackageNames": ["postgres"],
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["nextcloud"],
+      "matchDatasources": ["docker"],
+      "separateMultipleMajor": true
+    },
+    {
+      "description": "Patches automaticos (PR com automerge) das imagens de serviço",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "nginx",
+        "redis",
+        "collabora/code",
+        "ghcr.io/nextcloud-releases/whiteboard",
+        "strukturag/nextcloud-spreed-signaling",
+        "nats",
+        "coturn/coturn",
+        "garethgeorge/backrest",
+        "louislam/uptime-kuma",
+        "wollomatic/socket-proxy",
+        "certbot/certbot",
+        "portainer/portainer-ee"
+      ],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "automergeType": "pr"
+    }
+  ]
+}
