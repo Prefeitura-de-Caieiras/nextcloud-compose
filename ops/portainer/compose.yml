@@ -8,7 +8,7 @@ volumes:
 
 services:
   portainer:
-    image: portainer/portainer-ee:2.39.1
+    image: portainer/portainer-ee:2.45.4
     container_name: portainer
     restart: unless-stopped
     ports:
