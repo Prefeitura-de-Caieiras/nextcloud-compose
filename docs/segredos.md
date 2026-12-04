@@ -8,7 +8,7 @@
 - **Produção:** variáveis das stacks no Portainer (somente o admin edita). Nunca no Git, nunca em log. O `.env.example` só lista nomes.
 - **Backrest:** a senha do restic fica no `config.json` do volume `backrest-config`.
 
-## Lista
+## Lista (rotação: somente mantenedor)
 
 | Segredo | Onde vive | Como rotacionar |
 |---|---|---|

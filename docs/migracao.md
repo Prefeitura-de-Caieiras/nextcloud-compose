@@ -15,7 +15,7 @@ O repositório antigo (`Prefeitura-de-Caieiras/nextcloud`) tem o fechamento de p
 
 - [ ] **NFS do QNAP.** Monte o share de backup em `/mnt/backup` (`nfs4`, `_netdev,hard`), exportado só para `<IP_DO_SERVIDOR>`. Confirme com `findmnt /mnt/backup`. Crie `/mnt/backup/restic` e `/mnt/backup/restores`.
 - [ ] **Snapshots no QNAP.** Diários, retenção 14, na pasta de backup. Sem suporte: registrar o risco na spec (§9.8).
-- [ ] **Verificação completa do repositório.** `restic -r /mnt/backup/restic check --read-data` deve terminar com `no errors were found` (~1 TB, num fim de semana).
+- [ ] **Verificação completa do repositório.** O restic precisa estar disponível: instale-o no host pelo gerenciador de pacotes da distro, ou use o que vem na imagem do Backrest (`docker exec -it backrest restic -r /repo ...`; confirme com `docker exec backrest restic version`, e lembre que o Backrest só sobe depois da stack `ops`). A senha é digitada quando o restic pedir, ou vem de um arquivo só do root (`--password-file`, modo 600); **nunca na linha de comando**. Então: `restic -r /mnt/backup/restic check --read-data` deve terminar com `no errors were found` (~1 TB, num fim de semana).
 - [ ] **Rotação da senha do restic.** `restic key add`, `key list`, `key remove <id antigo>`. Guarde a nova no KeePassXC ([segredos.md](segredos.md)). `key list` deve mostrar uma única chave.
 - [ ] **Fatos da produção.** `occ status` (anote a `versionstring`) e `docker volume ls` (nomes reais dos volumes). Ajuste `compose.yml` por PR: tag exata do Nextcloud (há `TODO` nos serviços `nextcloud` e `cron`) e nomes dos volumes.
 - [ ] **Logs vazados.** Apague os logs do `nxctl` (journal, cron, `~/*.log`). Rotacione `POSTGRES_PASSWORD` (`ALTER USER`, variável e `dbpassword` do `config.php`).
@@ -33,8 +33,9 @@ O coturn anuncia só o IP público; o signaling e o Whiteboard usam a URL públi
 ## Janela de migração
 
 1. **Backup final** com a stack antiga (manutenção ligada); `restic snapshots` e anote o ID.
-2. **Parar a stack antiga:** `docker compose down` (sem `-v`). Desative o cron do `backup_semanal.sh` e o timer do certbot do host.
+2. **Parar a stack antiga:** `docker compose down` (sem `-v`). Desative o cron do `backup_semanal.sh` e o timer do certbot do host (`systemctl disable --now certbot.timer`).
 3. **Portainer:** em `ops/portainer`, `docker compose up -d`; configure conforme [portainer.md](portainer.md). Stack **`ops` primeiro**, depois `nextcloud` com as variáveis de produção (inclui `KUMA_PUSH_URL` e `DOCKER_GID`).
+   **Certificados:** reutilize o `/etc/letsencrypt` existente (o container `certbot` renova por webroot; o nginx o lê direto do host). Com o host-certbot já desativado e o nginx no ar, valide: `docker exec certbot certbot renew --dry-run` deve terminar sem erros. Se falhar, a porta 80 ou o webroot (`/.well-known/acme-challenge/`) não estão chegando ao nginx.
 4. **Validar:** `status.php` com a mesma `versionstring`; login de usuário do AD; abrir um `.docx` (Collabora) e um quadro (Whiteboard); "Visão geral" do admin sem avisos novos.
 5. **Talk:**
    - `occ talk:signaling:add https://nextcloud.caieiras.sp.gov.br/standalone-signaling/ <TALK_SIGNALING_SECRET> --verify`
@@ -42,8 +43,20 @@ O coturn anuncia só o IP público; o signaling e o Whiteboard usam a URL públi
    - `occ talk:stun:add nextcloud.caieiras.sp.gov.br:3478`
    - Esperado: chamada entre celular em 4G e PC da LAN.
 6. **Armazenamento externo "Restaurações":** tipo Local, `/mnt/restores`, somente para o grupo `TI` (`occ files_external:create` e `files_external:applicable --add-group=TI`).
-7. **Backrest:** siga [backrest.md](backrest.md) (autenticação **antes** de abrir a interface). Adote `/repo` com a senha nova; plano `nextcloud-diario` (01:00, 7/4/12, hooks); prune e `check` semanais. Rode um backup manual: esperado sucesso, manutenção desligada no fim e webhooks chamados.
+7. **Backrest:** siga [backrest.md](backrest.md) (autenticação **antes** de abrir a interface). Adote `/repo` com a senha nova; plano `nextcloud` (01:00, 7/4/12, hooks); prune e `check` semanais. Rode um backup manual: esperado sucesso, manutenção desligada no fim e webhooks chamados.
 8. **Uptime Kuma:** monitores HTTPS `status.php` (palavra `"maintenance":false`), Collabora `/hosting/discovery`, signaling `/standalone-signaling/api/v1/welcome`, TCP do AD (636 ou 389), TCP `coturn:3478`, push `backup-diario` (26h), espaço do NAS (alerta do QNAP em 80%). Notificação por e-mail SMTP.
+
+## Rollback
+
+Vale a qualquer momento antes do ponto sem volta.
+
+1. Na janela, no Portainer, remova a stack `nextcloud` e depois a `ops` (nessa ordem; sem apagar volumes). Pare o Portainer, se quiser (`docker compose down` em `ops/portainer`).
+2. No diretório da stack antiga: `docker compose up -d` (os dados e volumes não foram alterados).
+3. Reative o timer do certbot do host (`systemctl enable --now certbot.timer`) e o cron do `backup_semanal.sh`.
+4. A rotação da senha do restic invalida a senha antiga: o `nxctl` e o `backup_semanal.sh` usam a `RESTIC_PASSWORD` **antiga** e passam a falhar. Para voltar à stack antiga, atualize essa variável para a senha nova (a chave antiga já foi removida) e rode o backup antigo para testar. Para adiar o problema, só execute `restic key remove` da chave antiga depois de dias estáveis na stack nova.
+5. Confira `status.php` e login.
+
+**Ponto sem volta:** (a) depois que a imagem nova do Nextcloud rodou o upgrade do banco (versão maior que a antiga), a stack antiga não sobe com o banco migrado: restaure o snapshot pré-janela; (b) depois de `restic key remove` da senha antiga, só a senha nova abre o repositório.
 
 ## Pós-migração
 

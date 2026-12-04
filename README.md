@@ -38,7 +38,7 @@ Backup: Backrest (restic) --> NAS QNAP (NFS)
 
 Runbooks (`docs/runbooks/`): [o serviço caiu](docs/runbooks/servico-caiu.md), [usuário não entra](docs/runbooks/usuario-nao-entra.md),
 [videochamada](docs/runbooks/videochamada.md), [reiniciar Collabora/Whiteboard](docs/runbooks/reiniciar-collabora-whiteboard.md),
-[restaurar arquivo](docs/runbooks/restaurar-arquivo.md), [manutenção liga/desliga](docs/runbooks/manutencao-liga-desliga.md),
+[restaurar arquivo](docs/runbooks/restaurar-arquivo.md), [desligar a manutenção](docs/runbooks/desligar-manutencao.md),
 [alerta de backup](docs/runbooks/alerta-backup.md), [pedir mudança](docs/runbooks/pedir-mudanca.md), [rollback de deploy](docs/runbooks/rollback-deploy.md).
 
 ## Estrutura do repositório

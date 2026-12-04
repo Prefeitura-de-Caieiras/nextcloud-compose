@@ -15,7 +15,7 @@ Um usuário apagou ou alterou um arquivo e a lixeira do Nextcloud e as versões 
 4. Aguarde o fim. Em **Operations** deve constar a restauração como concluída.
 5. No Nextcloud, entre com seu usuário do grupo `TI`. No armazenamento externo **Restaurações** (somente leitura, visível só ao grupo `TI`), encontre o arquivo. ![captura](img/nextcloud-restauracoes.png)
 6. Copie o arquivo para o usuário: use **Mover ou copiar** para uma pasta que você tenha acesso e **compartilhe** com o usuário, ou baixe e envie para a pasta dele pelo compartilhamento. Combine com ele o destino final.
-7. Quando o usuário confirmar, nada mais é necessário: o conteúdo de `Restaurações` é limpo pelo mantenedor.
+7. Quando o usuário confirmar, nada mais é necessário: avise o mantenedor, que limpa a pasta `Restaurações` (`/mnt/backup/restores`) depois da confirmação.
 
 ## Como saber que deu certo
 O usuário abre o arquivo na pasta dele e o conteúdo é o esperado.

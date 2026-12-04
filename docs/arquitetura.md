@@ -36,7 +36,7 @@ Backrest e certbot não montam o `docker.sock`. Falam com o `wollomatic/socket-p
 
 ## Backup e deploy
 
-- 01:00: Backrest roda o plano `nextcloud-diario`: `pre-backup.sh` liga a manutenção e grava o dump (`pg_dump -Fc`); snapshot de `/source/data`, `/source/config`, `/source/dumps`; `post-backup.sh` desliga a manutenção.
+- 01:00: Backrest roda o plano `nextcloud`: `pre-backup.sh` liga a manutenção e grava o dump (`pg_dump -Fc`); snapshot de `/source/data`, `/source/config`, `/source/dumps`; `post-backup.sh` desliga a manutenção.
 - `on-success.sh` (só após sucesso): desliga a manutenção, valida o dump (formato, até 24h), faz o push do Kuma e **chama os webhooks do Portainer**. Esse é o único caminho de deploy (polling desligado), por isso deploys acontecem logo após o backup noturno.
 - Retenção 7 diários, 4 semanais, 12 mensais. Prune semanal; `check` semanal com leitura de 2,5% dos dados (cerca de 10% por mês). Detalhes: [backrest.md](backrest.md).
 - Não existe mais backup `tar.gz`: cada snapshot do restic é completo.

@@ -42,8 +42,8 @@ para `/restores` (`/mnt/backup/restores`), que o Nextcloud enxerga, somente leit
 | `PORTAINER_WEBHOOKS` | não | webhooks das stacks a reaplicar após o backup, separados por espaço |
 
 As URLs de `KUMA_PUSH_URL` e `PORTAINER_WEBHOOKS` contêm token: são segredos. Os hooks só
-registram o host delas. Sem `KUMA_PUSH_URL`, o `on-success.sh` só registra o aviso e segue
-(isso existe para testes). Em produção, porém, o alerta de 26h nunca dispararia. Por isso ela é obrigatória.
+registram o host delas. `KUMA_PUSH_URL` é obrigatória: o `compose.ops.yml` recusa subir sem ela (`:?`). O `on-success.sh` ainda
+pula o push se ela estiver vazia, como defesa extra.
 
 ## Primeira subida: autenticação ANTES de a interface ficar acessível
 
@@ -179,10 +179,32 @@ o arquivo preenchido: ele contém a senha do restic e o hash da senha do Backres
           }
         }
       ]
+    },
+    {
+      "id": "desligar-manutencao",
+      "repo": "restic-qnap",
+      "paths": ["/hooks"],
+      "retention": {"policyKeepLastN": 1},
+      "hooks": [
+        {
+          "conditions": ["CONDITION_SNAPSHOT_START"],
+          "onError": "ON_ERROR_CANCEL",
+          "actionCommand": {"command": "/hooks/post-backup.sh"}
+        }
+      ]
     }
   ]
 }
 ```
+
+## Plano `desligar-manutencao` (para a equipe de TI)
+
+Existe para a equipe desligar uma manutenção presa **sem terminal** (runbook `desligar-manutencao.md`).
+Não use o plano `nextcloud` para isso: o `on-success.sh` dele chamaria os webhooks e causaria um deploy em horário de expediente (spec D7).
+
+- **Sem agenda** (só manual); **caminho:** `/hooks` (existe no container, somente leitura, minúsculo).
+- **Retenção:** manter só o último (`policyKeepLastN: 1`).
+- **Único hook:** `CONDITION_SNAPSHOT_START` → `/hooks/post-backup.sh` (desliga a manutenção, idempotente). **Sem** `on-success.sh`, sem push, sem webhooks.
 
 ## Uptime Kuma
 
