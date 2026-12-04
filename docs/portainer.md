@@ -68,7 +68,7 @@ Num host novo:
 ```bash
 docker volume create nextcloud_config      # declarado como externo nas duas stacks
 docker volume create nextcloud_database    # externo na stack nextcloud
-sudo mkdir -p /mnt/nextcloud /mnt/backup/restic /mnt/backup/restores
+sudo mkdir -p /mnt/nextcloud /mnt/backup/backup_incremental /mnt/backup/restores
 ```
 
 (Em produção os volumes e o `/mnt/...` já existem; os dois primeiros diretórios `/mnt` são

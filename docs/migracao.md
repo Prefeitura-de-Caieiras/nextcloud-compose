@@ -7,17 +7,16 @@ Registre as saídas na seção "Registro", **sem segredos e sem IPs internos**.
 
 O repositório antigo (`Prefeitura-de-Caieiras/nextcloud`) tem o fechamento de portas na branch `fix/portas`.
 
-1. No `.env` do servidor, defina `OVERWRITECLIURL=https://nextcloud.caieiras.sp.gov.br`.
-2. Aplique a `fix/portas`. O pgAdmin deixa de ser acessível (esperado: foi removido do projeto novo).
-3. Confirme por scan externo que 5432, 8080, 8090, 9980 e 3002 estão fechadas.
+A branch `fix/portas` não existe mais no repositório antigo. A produção publica em `0.0.0.0` as portas 5432 (Postgres), 8080 (Nextcloud direto), 8090 (pgAdmin), 9980, 3002 e 9000 (Portainer CE): a stack nova não publica nenhuma delas, então **a própria janela de migração as fecha**. Confirme depois, no scan externo do pós-migração.
 
 ## Preparação (sem migrar ainda)
 
-- [ ] **NFS do QNAP.** Monte o share de backup em `/mnt/backup` (`nfs4`, `_netdev,hard`), exportado só para `<IP_DO_SERVIDOR>`. Confirme com `findmnt /mnt/backup`. Crie `/mnt/backup/restic` e `/mnt/backup/restores`.
+- [ ] **Share de backup do QNAP.** Já montado em `/mnt/backup` por SMB/CIFS (`/etc/fstab`); o repositório restic existente é `/mnt/backup/backup_incremental` (é o bind `/repo` do Backrest). Acrescente `hard` às opções do mount no `fstab` (o padrão do CIFS é `soft`, que devolve erro de I/O ao restic quando o NAS demora) e remonte fora do horário de backup. Confirme com `findmnt /mnt/backup`. Crie `/mnt/backup/restores`.
 - [ ] **Snapshots no QNAP.** Diários, retenção 14, na pasta de backup. Sem suporte: registrar o risco na spec (§9.8).
-- [ ] **Verificação completa do repositório.** O restic precisa estar disponível: instale-o no host pelo gerenciador de pacotes da distro, ou use o que vem na imagem do Backrest (`docker exec -it backrest restic -r /repo ...`; confirme com `docker exec backrest restic version`, e lembre que o Backrest só sobe depois da stack `ops`). A senha é digitada quando o restic pedir, ou vem de um arquivo só do root (`--password-file`, modo 600); **nunca na linha de comando**. Então: `restic -r /mnt/backup/restic check --read-data` deve terminar com `no errors were found` (~1 TB, num fim de semana).
+- [ ] **Verificação completa do repositório.** O restic precisa estar disponível: instale-o no host pelo gerenciador de pacotes da distro, ou use o que vem na imagem do Backrest (`docker exec -it backrest restic -r /repo ...`; confirme com `docker exec backrest restic version`, e lembre que o Backrest só sobe depois da stack `ops`). A senha é digitada quando o restic pedir, ou vem de um arquivo só do root (`--password-file`, modo 600); **nunca na linha de comando**. Então: `restic -r /mnt/backup/backup_incremental check --read-data` deve terminar com `no errors were found` (~1 TB, num fim de semana).
 - [ ] **Rotação da senha do restic.** `restic key add`, `key list`, `key remove <id antigo>`. Guarde a nova no KeePassXC ([segredos.md](segredos.md)). `key list` deve mostrar uma única chave.
-- [ ] **Fatos da produção.** `occ status` (anote a `versionstring`) e `docker volume ls` (nomes reais dos volumes). Ajuste `compose.yml` por PR: tag exata do Nextcloud (há `TODO` nos serviços `nextcloud` e `cron`) e nomes dos volumes.
+- [x] **Fatos da produção** (levantados em 2026-12-04): `versionstring` 34.0.4 (imagem `stable-apache`), Postgres 18.6 (dados em formato 18), volumes `nextcloud_config` e `nextcloud_database`, `DOCKER_GID=983`. O `compose.yml` já está em `nextcloud:34.0.4-apache`. Antes da janela, rode `occ status` de novo: se a produção tiver subido de versão, ajuste a tag por PR (nunca abaixo da produção).
+- [ ] **Portainer CE antigo.** Há um container `portainer` (CE, `0.0.0.0:9000` e `9443`) que conflita em nome e porta com o de `ops/portainer`. Na janela, antes do passo 3: `docker stop portainer && docker rm portainer` (o volume `portainer_portainer` fica, para rollback).
 - [ ] **Logs vazados.** Apague os logs do `nxctl` (journal, cron, `~/*.log`). Rotacione `POSTGRES_PASSWORD` (`ALTER USER`, variável e `dbpassword` do `config.php`).
 - [ ] **LDAP.** `occ ldap:show-config`: se não for `ldaps://` ou `ldapTLS` for 0, combine a troca para LDAPS 636 com a equipe do AD e teste com `occ ldap:test-config`.
 - [ ] **Rede.** Confirme as variáveis de [segredos.md](segredos.md) e o `DOCKER_GID` deste host.
@@ -59,7 +58,7 @@ O coturn anuncia só o IP público; o signaling e o Whiteboard usam a URL públi
 
 Vale a qualquer momento antes do ponto sem volta.
 
-1. Na janela, no Portainer, remova a stack `nextcloud` e depois a `ops` (nessa ordem; sem apagar volumes). Pare o Portainer, se quiser (`docker compose down` em `ops/portainer`).
+1. Na janela, no Portainer, remova a stack `nextcloud` e depois a `ops` (nessa ordem; sem apagar volumes). Pare o Portainer, se quiser (`docker compose down` em `ops/portainer`). Para ter o Portainer CE antigo de volta, recrie-o com o volume `portainer_portainer` (montado em `/data`).
 2. No diretório da stack antiga: `docker compose up -d` (os dados e volumes não foram alterados).
 3. Reative o timer do certbot do host (`systemctl enable --now certbot.timer`) e o cron do `backup_semanal.sh`.
 4. A rotação da senha do restic invalida a senha antiga: o `nxctl` e o `backup_semanal.sh` usam a `RESTIC_PASSWORD` **antiga** e passam a falhar. Para voltar à stack antiga, atualize essa variável para a senha nova (a chave antiga já foi removida) e rode o backup antigo para testar. Para adiar o problema, só execute `restic key remove` da chave antiga depois de dias estáveis na stack nova.
