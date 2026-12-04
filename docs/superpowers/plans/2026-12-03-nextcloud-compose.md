@@ -22,7 +22,7 @@
 |---|---|
 | Backup antes do deploy + janela | Stacks Git do Portainer com **auto-update por webhook, sem polling**. O hook de sucesso do backup noturno do Backrest chama os webhooks. Sem backup bem-sucedido não há deploy, e o deploy só ocorre de madrugada. |
 | Cron do Nextcloud | Serviço `cron` com a mesma imagem do Nextcloud e `entrypoint: /cron.sh` (padrão oficial). O ofelia sai, junto com o acesso dele ao socket. |
-| Talk HPB | **Componentes separados**, não `aio-talk`: o mantenedor relatou limites de usuários na família AIO (não confirmados oficialmente para o `aio-talk`), então ela foi evitada. Imagens: `strukturag/nextcloud-spreed-signaling` e `nats` (oficiais); `coturn/coturn` (oficial); Janus construído pelo CI a partir de `docker/janus/Dockerfile` do repo `strukturag/nextcloud-spreed-signaling` e publicado no GHCR. Signaling em `/standalone-signaling/` no vhost do Nextcloud. Portas públicas: 3478 TCP/UDP, 5349 TCP e relay UDP 49160–49200 (coturn), e a faixa UDP de mídia do Janus 20000–20100. |
+| Talk HPB | **Componentes separados**, não `aio-talk`: o mantenedor relatou limites de usuários na família AIO (não confirmados oficialmente para o `aio-talk`), então ela foi evitada. Imagens: `strukturag/nextcloud-spreed-signaling` e `nats` (oficiais); `coturn/coturn` (oficial); Janus construído pelo CI a partir de `docker/janus/Dockerfile` do repo `strukturag/nextcloud-spreed-signaling` e publicado no GHCR. Signaling em `/standalone-signaling/` no vhost do Nextcloud. Portas públicas: 3478 TCP/UDP, 5349 TCP e relay UDP 49160–49200 (coturn), e a faixa UDP de mídia do Janus 20000–20499. |
 | certbot | Container `certbot` com `renew` a cada 12h (webroot). O nginx recarrega sozinho a cada 6h. O `deploy-hook` reinicia o `coturn` via socket-proxy. Reaproveita o `/etc/letsencrypt` do host e desativa o timer do certbot do host. |
 | Acesso dos hooks ao Docker | `docker-socket-proxy`, só na rede `ops-internal`, com `CONTAINERS=1 EXEC=1 POST=1` e o restante negado. O Backrest usa uma imagem própria (`FROM garethgeorge/backrest` + `docker-cli`), publicada no GHCR pelo CI. |
 | Restauração pela equipe | O Backrest restaura em `/mnt/backup/restores`, montado no Nextcloud como **armazenamento externo local, somente para o grupo `TI`**. A equipe entrega o arquivo ao usuário pela interface web. |
@@ -34,7 +34,7 @@
 ## Global Constraints
 
 - Nenhum segredo, IP interno ou nome de usuário no Git. Exceção: o IP público e os domínios, que já são públicos. O IP da LAN entra como `${LAN_IP}`.
-- Portas publicadas no host em todas as interfaces: `80`, `443`, `3478/tcp+udp`, `5349/tcp`, `49160-49200/udp` (relay do coturn) e `20000-20100/udp` (mídia do Janus). Qualquer outra **somente** com `host_ip: ${LAN_IP}`.
+- Portas publicadas no host em todas as interfaces: `80`, `443`, `3478/tcp+udp`, `5349/tcp`, `49160-49200/udp` (relay do coturn) e `20000-20499/udp` (mídia do Janus). Qualquer outra **somente** com `host_ip: ${LAN_IP}`.
 - Toda imagem com tag fixa. Proibido `latest`, `stable` ou ausência de tag.
 - Nextcloud e Postgres nunca com automerge. Patches dos serviços de apoio podem ter automerge.
 - Imagens: Nextcloud `*-apache`, Postgres `18`, Redis `8`.
@@ -99,7 +99,7 @@
 - [ ] **Step 3: Rodar e ver falhar.** Run: `bats ci/tests/check-ports.bats` → Expected: FAIL (script inexistente).
 - [ ] **Step 4: Implementar `ci/check-ports.sh`.**
   - Executa `LAN_IP=10.9.9.9 docker compose -f "$@" config --format json` e itera com `jq` sobre `.services[].ports[]`.
-  - Permitido: `published ∈ {80,443,3478,5349}` ou dentro de `49160-49200`/`20000-20100` com qualquer `host_ip`, ou `host_ip == 10.9.9.9`. Faixas publicadas (`target` com intervalo) são checadas porta a porta.
+  - Permitido: `published ∈ {80,443,3478,5349}` ou dentro de `49160-49200`/`20000-20499` com qualquer `host_ip`, ou `host_ip == 10.9.9.9`. Faixas publicadas (`target` com intervalo) são checadas porta a porta.
 - [ ] **Step 5: Escrever `compose.yml`.** Pontos que o implementador precisa respeitar:
   - **Tags literais:**
     - `nginx:1.27-alpine` ou a estável atual;
@@ -185,7 +185,7 @@
 - [ ] **Step 3: Serviço `nats`.** Imagem `nats:<tag fixa>-alpine`, só na rede interna `talk`.
 - [ ] **Step 4: Serviço `janus`.**
   - Imagem do GHCR.
-  - `network_mode: host` **não** é usado: publicar `20000-20100:20000-20100/udp` e configurar `rtp_port_range = "20000-20100"` e `nat_1_1_mapping = "177.222.28.173"`.
+  - `network_mode: host` **não** é usado: publicar `20000-20499:20000-20499/udp` e configurar `rtp_port_range = "20000-20499"` e `nat_1_1_mapping = "177.222.28.173"`.
   - Rede `talk`. API WebSocket (8188) só interna.
 - [ ] **Step 5: Serviço `signaling`.**
   - Imagem `strukturag/nextcloud-spreed-signaling:<tag fixa>`.
@@ -195,7 +195,7 @@
 - [ ] **Step 6: Serviço `coturn`.**
   - Imagem `coturn/coturn:<tag fixa>`.
   - Portas: `3478:3478/tcp`, `3478:3478/udp`, `5349:5349/tcp` e `49160-49200:49160-49200/udp`.
-  - Configuração conforme spec §9.5: `static-auth-secret`, `external-ip=177.222.28.173/<IP_DO_SERVIDOR>` (o IP interno vem de `${LAN_IP}`), `denied-peer-ip` das faixas privadas, `no-cli`, `min-port=49160`, `max-port=49200`.
+  - Configuração conforme spec §9.5: `static-auth-secret`, `external-ip=177.222.28.173` (só o IP público; ver spec §9.5), `denied-peer-ip` das faixas privadas, `no-cli`, `min-port=49160`, `max-port=49200`.
   - Certificados de `/etc/letsencrypt/live/nextcloud.caieiras.sp.gov.br/` (`:ro`).
   - Renderizar o template no entrypoint com `envsubst`. Os segredos nunca vão para o Git.
 - [ ] **Step 7: Rota nginx com WebSocket** (`include snippets/websocket-support.conf`, `proxy_read_timeout 3600s`).

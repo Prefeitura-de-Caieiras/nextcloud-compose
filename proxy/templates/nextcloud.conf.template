@@ -65,4 +65,12 @@ server {
 		proxy_set_header Upgrade $http_upgrade;
 		proxy_set_header Connection "upgrade";
 	}
+
+	# Talk HPB (standalone signaling)
+	location /standalone-signaling/ {
+		proxy_pass http://signaling:8080/;
+		include /etc/nginx/snippets/proxy-headers.conf;
+		include /etc/nginx/snippets/websocket-support.conf;
+		proxy_read_timeout 3600s;
+	}
 }

@@ -28,3 +28,14 @@ services:
     volumes:
       - nextcloud_data:/var/www/html/data
       - nextcloud_restores:/mnt/restores:ro
+
+  # A imagem do GHCR só existe depois do workflow janus-image.yml; no PR constrói
+  # a partir do upstream na mesma tag fixa.
+  janus:
+    build: https://github.com/strukturag/nextcloud-spreed-signaling.git#v2.2.0:docker/janus
+    pull_policy: build
+
+  coturn:
+    volumes:
+      - ./talk/coturn:/opt/coturn:ro
+      - ${CI_CERTS_DIR:-./.ci-certs}:/etc/letsencrypt:ro

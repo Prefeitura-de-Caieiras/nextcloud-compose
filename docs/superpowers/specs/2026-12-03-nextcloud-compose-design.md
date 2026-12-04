@@ -169,7 +169,7 @@ docs/                  # arquitetura, migração, recuperação de desastre
 - **LDAP:** usar LDAPS (636), ou StartTLS, com o AD, se hoje a conexão é LDAP simples (389).
 - **coturn:**
   - segredo compartilhado (`static-auth-secret`) igual ao configurado no Talk;
-  - `external-ip=177.222.28.173/<IP_DO_SERVIDOR>`;
+  - `external-ip=177.222.28.173` (só o IP público: com rede bridge, a forma `público/privado` faz o coturn anunciar o IP do container e liberar o IP privado como exceção ao `denied-peer-ip`);
   - `denied-peer-ip` para as faixas privadas (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`), para que o relay não vire porta de entrada na rede da prefeitura;
   - `no-cli`, sem portas de administração expostas;
   - TLS (TURNS em 5349) com o certificado do certbot;

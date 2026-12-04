@@ -23,10 +23,11 @@ done
 
 "$root/ci/gen-certs.sh" "$work/letsencrypt" "$DOMAIN"
 
-# O nginx resolve os upstreams (nextcloud, collabora, whiteboard) ao carregar a config;
+# O nginx resolve os upstreams (nextcloud, collabora, whiteboard, signaling) ao carregar a config;
 # --add-host aponta todos para loopback só para este teste de sintaxe.
 docker run --rm \
   --add-host nextcloud:127.0.0.1 --add-host collabora:127.0.0.1 --add-host whiteboard:127.0.0.1 \
+  --add-host signaling:127.0.0.1 \
   -v "$work/conf.d:/etc/nginx/conf.d:ro" \
   -v "$root/proxy/snippets:/etc/nginx/snippets:ro" \
   -v "$work/letsencrypt:/etc/letsencrypt:ro" \

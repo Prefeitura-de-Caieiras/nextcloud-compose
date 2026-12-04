@@ -3,7 +3,7 @@
 # Uso: ci/check-ports.sh <compose-file>...
 # Sai com 0 se todas as portas são permitidas; com 1 listando as violações.
 #
-# Permitido em todas as interfaces: 80, 443, 3478, 5349, 49160-49200, 20000-20100.
+# Permitido em todas as interfaces: 80, 443, 3478, 5349, 49160-49200, 20000-20499.
 # Qualquer outra porta só é aceita presa ao LAN_IP.
 set -euo pipefail
 
@@ -24,7 +24,7 @@ violations=$(jq -r --arg lan "$sentinel" '
   def allowed($p):
     ($p | IN(80, 443, 3478, 5349))
     or ($p >= 49160 and $p <= 49200)
-    or ($p >= 20000 and $p <= 20100);
+    or ($p >= 20000 and $p <= 20499);
   def expand:
     if . == null or . == "" then []
     else (tostring | split("-") | map(tonumber)) as $r
