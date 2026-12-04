@@ -1,0 +1,22 @@
+---
+# Portainer Business Edition (licença gratuita). Gerencia as stacks Git `nextcloud` e `ops`.
+# Este compose NÃO é gerenciado pelo Portainer: é aplicado à mão no host, em ops/portainer
+# (docker compose up -d). Ver docs/portainer.md.
+
+volumes:
+  portainer-data:
+
+services:
+  portainer:
+    image: portainer/portainer-ee:2.39.1
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      # Só na LAN, em HTTPS (certificado autoassinado).
+      - "${LAN_IP:?defina LAN_IP}:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/data
+      # Caminho dos volumes relativos (./proxy, ./talk...) das stacks Git; o mesmo caminho
+      # no host e no container, como o Portainer BE exige.
+      - /opt/portainer/compose:/opt/portainer/compose
