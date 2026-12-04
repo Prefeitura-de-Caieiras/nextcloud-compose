@@ -94,7 +94,7 @@ services:
 
   nextcloud:
     # TODO Task 10: igualar à versão em produção
-    image: nextcloud:33.0.5-apache
+    image: nextcloud:33.0.11-apache
     container_name: nextcloud
     restart: unless-stopped
     depends_on:
@@ -136,7 +136,7 @@ services:
 
   cron:
     # TODO Task 10: igualar à versão em produção
-    image: nextcloud:33.0.5-apache
+    image: nextcloud:33.0.11-apache
     container_name: nextcloud-cron
     restart: unless-stopped
     entrypoint: /cron.sh
