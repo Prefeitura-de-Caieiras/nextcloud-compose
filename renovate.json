@@ -84,6 +84,13 @@
       "separateMultipleMajor": true
     },
     {
+      "description": "Portainer: o merge não o aplica (ops/portainer/compose.yml fica fora do webhook); aplicado à mão (docs/portainer.md §7), sem automerge",
+      "matchPackageNames": ["portainer/portainer-ee"],
+      "matchDatasources": ["docker"],
+      "automerge": false,
+      "labels": ["aplicar-manualmente"]
+    },
+    {
       "description": "Patches automaticos (PR com automerge) das imagens de serviço",
       "matchDatasources": ["docker"],
       "matchPackageNames": [
@@ -97,8 +104,7 @@
         "garethgeorge/backrest",
         "louislam/uptime-kuma",
         "wollomatic/socket-proxy",
-        "certbot/certbot",
-        "portainer/portainer-ee"
+        "certbot/certbot"
       ],
       "matchUpdateTypes": ["patch"],
       "automerge": true,
