@@ -1,0 +1,41 @@
+---
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yamllint shellcheck bats
+      - run: yamllint .
+      - name: shellcheck
+        run: |
+          shopt -s nullglob
+          files=(ci/*.sh backup/hooks/*.sh)
+          if [ "${#files[@]}" -gt 0 ]; then shellcheck "${files[@]}"; fi
+      - name: bats
+        run: |
+          dirs=()
+          for d in ci/tests backup/tests; do [ -d "$d" ] && dirs+=("$d"); done
+          bats "${dirs[@]}"
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose -f compose.yml config -q
+      - run: ci/check-ports.sh compose.yml
+
+  nginx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/nginx-test.sh

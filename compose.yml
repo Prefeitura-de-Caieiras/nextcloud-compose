@@ -1,0 +1,161 @@
+---
+# Stack principal do Nextcloud da Prefeitura de Caieiras.
+# Versões das imagens são literais aqui (o Renovate as atualiza).
+
+networks:
+  proxy:
+    name: proxy
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  backend:
+    name: backend
+  nextcloud:
+    name: nextcloud
+
+volumes:
+  nextcloud_config:
+    external: true
+  nextcloud_database:
+    external: true
+
+services:
+  nginx:
+    image: nginx:1.30.1-alpine
+    container_name: nginx
+    restart: unless-stopped
+    # Recarrega a cada 6h para pegar certificados renovados.
+    command: >-
+      /bin/sh -c 'while :; do sleep 6h; nginx -s reload; done &
+      exec /docker-entrypoint.sh nginx -g "daemon off;"'
+    networks:
+      - proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./proxy/templates:/etc/nginx/templates:ro
+      - ./proxy/snippets:/etc/nginx/snippets:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    environment:
+      DOMAIN: ${DOMAIN}
+      COLLABORA_PORT: "9980"
+      WHITEBOARD_PORT: "3002"
+
+  postgres:
+    image: postgres:18
+    container_name: postgres
+    restart: unless-stopped
+    networks:
+      - backend
+    volumes:
+      - nextcloud_database:/var/lib/postgresql
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8
+    container_name: redis
+    restart: unless-stopped
+    networks:
+      - nextcloud
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  nextcloud:
+    # TODO Task 10: igualar à versão em produção
+    image: nextcloud:33.0.5-apache
+    container_name: nextcloud
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - proxy
+      - backend
+      - nextcloud
+    volumes:
+      - nextcloud_config:/var/www/html
+      - /mnt/nextcloud:/var/www/html/data
+      - /mnt/backup/restores:/mnt/restores:ro
+    environment:
+      LANG: pt_BR.UTF-8
+      LANGUAGE: pt_BR.UTF-8
+      LC_ALL: pt_BR.UTF-8
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost,${LAN_IP},nextcloud.${DOMAIN}
+      PHP_MEMORY_LIMIT: 1G
+      PHP_UPLOAD_LIMIT: 16G
+      TRUSTED_PROXIES: 172.30.0.0/24
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: https://nextcloud.caieiras.sp.gov.br
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_HOST_PORT: "6379"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  cron:
+    # TODO Task 10: igualar à versão em produção
+    image: nextcloud:33.0.5-apache
+    container_name: nextcloud-cron
+    restart: unless-stopped
+    entrypoint: /cron.sh
+    depends_on:
+      - nextcloud
+    networks:
+      - backend
+      - nextcloud
+    volumes:
+      - nextcloud_config:/var/www/html
+      - /mnt/nextcloud:/var/www/html/data
+      - /mnt/backup/restores:/mnt/restores:ro
+
+  collabora:
+    image: collabora/code:26.04.1.4.1
+    container_name: collabora
+    restart: unless-stopped
+    depends_on:
+      - nextcloud
+    networks:
+      - proxy
+      - nextcloud
+    cap_add:
+      - MKNOD
+      - SYS_CHROOT
+    environment:
+      username: ${COLLABORA_USERNAME}
+      password: ${COLLABORA_PASSWORD}
+      extra_params: ${COLLABORA_EXTRA_PARAMS}
+
+  whiteboard:
+    image: ghcr.io/nextcloud-releases/whiteboard:v1.5.9
+    container_name: whiteboard
+    restart: unless-stopped
+    depends_on:
+      - nextcloud
+    networks:
+      - proxy
+      - nextcloud
+    environment:
+      NEXTCLOUD_URL: https://nextcloud.caieiras.sp.gov.br
+      JWT_SECRET_KEY: ${WHITEBOARD_JWT_SECRET_KEY}
+      STORAGE_STRATEGY: lru
