@@ -29,6 +29,7 @@ Nenhum outro serviço publica porta. Com NAT 1:1, toda porta publicada no host f
 Componentes separados: **signaling** (`/standalone-signaling/` no vhost do Nextcloud), **NATS** (rede interna), **Janus** (SFU, imagem construída no CI por `janus-image.yml`) e **coturn**.
 O coturn anuncia só `external-ip=177.222.28.173`. Portanto, clientes da LAN e o signaling acessam o IP público: **hairpin NAT (ou DNS split) precisa funcionar**.
 Pelo mesmo motivo, `NEXTCLOUD_URL` do Whiteboard e `OVERWRITECLIURL` do Nextcloud são a URL pública HTTPS.
+O relay do coturn bloqueia faixas privadas, reservadas e multicast (`denied-peer-ip`) e não faz alocações TCP (`no-tcp-relay`). O IP público fica liberado para o relay UDP, porque a mídia do Janus só é anunciada nele.
 
 ## Acesso ao Docker
 

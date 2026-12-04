@@ -162,7 +162,7 @@ existe depois que o Uptime Kuma, que está nesta mesma stack, é configurado. En
 1. Faça o primeiro deploy com `KUMA_PUSH_URL=http://uptime-kuma:3001/api/push/pendente`.
 2. **Imediatamente** abra `http://<LAN_IP>:3001` e crie o usuário admin do Uptime Kuma: até
    isso ser feito, quem chegar primeiro na LAN cria o admin. Senha longa, guardada no cofre.
-3. Crie o push monitor "Backup noturno" ([backrest.md](backrest.md), seção Uptime Kuma) e copie a
+3. Crie o push monitor `backup-diario` ([backrest.md](backrest.md), seção Uptime Kuma) e copie a
    URL de push (`http://uptime-kuma:3001/api/push/<token>?status=up`).
 4. Edite a stack `ops`, troque `KUMA_PUSH_URL` pela URL real e clique em **Update the stack**.
 

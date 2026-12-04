@@ -41,7 +41,7 @@ O coturn anuncia só o IP público; o signaling e o Whiteboard usam a URL públi
    Stack **`ops` primeiro** com `LAN_IP`, `DOCKER_GID`, `POSTGRES_USER`, `POSTGRES_DB` (iguais aos da `nextcloud`), `PORTAINER_WEBHOOKS` vazia e `KUMA_PUSH_URL=http://uptime-kuma:3001/api/push/pendente` (provisória: o token real só existe depois de configurar o Uptime Kuma, que está nesta mesma stack). Logo após o deploy:
    - abra `http://<LAN_IP>:9898` e confirme que o Backrest **pede login**;
    - abra `http://<LAN_IP>:3001` e **crie na hora** o admin do Uptime Kuma (até lá, quem chegar primeiro na LAN o cria);
-   - crie o push monitor "Backup noturno" (26h), copie a URL de push, troque `KUMA_PUSH_URL` na stack `ops` e clique em **Update the stack** ([portainer.md](portainer.md) §5.1). Não rode backup antes disso.
+   - crie o push monitor `backup-diario` (26h), copie a URL de push, troque `KUMA_PUSH_URL` na stack `ops` e clique em **Update the stack** ([portainer.md](portainer.md) §5.1). Não rode backup antes disso.
 
    Depois, a stack `nextcloud` com as variáveis de produção.
    **Certificados:** reutilize o `/etc/letsencrypt` existente (o container `certbot` renova por webroot; o nginx o lê direto do host). Com o host-certbot já desativado e o nginx no ar, valide: `docker exec certbot certbot renew --dry-run` deve terminar sem erros. Se falhar, a porta 80 ou o webroot (`/.well-known/acme-challenge/`) não estão chegando ao nginx.
@@ -70,15 +70,17 @@ Vale a qualquer momento antes do ponto sem volta.
 ## Pós-migração
 
 - [ ] **GitHub:** repo público; `main` protegida com PR e checks `lint`, `compose`, `nginx`, `smoke`, `gitleaks`, `trivy`; instalar o Renovate.
-- [ ] **Scan externo:** `nmap -Pn -p- 177.222.28.173` e `nmap -sU -p 3478 177.222.28.173`. Abertos só 80, 443, 3478, 5349 e as faixas UDP do coturn e do Janus.
-  - **Portas da LAN atrás do NAT 1:1.** Portainer (9443), Backrest (9898) e Uptime Kuma (3001) estão publicados só no `LAN_IP`, mas com NAT 1:1 o firewall traduz o IP público para esse mesmo `LAN_IP`: se o firewall de borda não filtrar, elas **ficam alcançáveis da internet**. Se o `nmap` externo mostrar alguma delas aberta, peça o bloqueio no firewall de borda (preferível) ou, no host, restrinja à rede interna na cadeia `DOCKER-USER` (que o Docker consulta antes das próprias regras e não apaga):
+- [ ] **Scan externo** (de fora da rede da prefeitura, ex.: um 4G ou uma VPS): `nmap -Pn -p- 177.222.28.173` e `nmap -sU -p 3478 177.222.28.173`. Abertos só 80, 443, 3478, 5349 e as faixas UDP do coturn e do Janus.
+- [ ] **Obrigatório: portas da LAN fechadas para a internet.** Portainer (9443), Backrest (9898) e Uptime Kuma (3001) estão publicados só no `LAN_IP`, mas com NAT 1:1 o firewall traduz o IP público para esse mesmo `LAN_IP`: se o firewall de borda não filtrar, elas **ficam alcançáveis da internet**. No `nmap` externo acima, as três têm de aparecer `filtered` ou `closed`. Se alguma aparecer `open`, **não encerre a migração**: peça o bloqueio no firewall de borda (preferível) ou, no host, restrinja à rede interna na cadeia `DOCKER-USER` (que o Docker consulta antes das próprias regras e não apaga):
 
-    ```bash
-    IFACE=$(ip -o route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')   # interface da LAN/NAT
-    sudo iptables -I DOCKER-USER -i "$IFACE" -p tcp -m multiport --dports 9443,9898,3001 ! -s 10.0.0.0/8 -j DROP
-    ```
+  ```bash
+  IFACE=$(ip -o route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')   # interface da LAN/NAT
+  sudo iptables -I DOCKER-USER -i "$IFACE" -p tcp -m multiport --dports 9443,9898,3001 ! -s 10.0.0.0/8 -j DROP
+  ```
 
-    O `-i "$IFACE"` limita a regra ao tráfego que chega pela placa de rede: o tráfego entre containers (o Backrest chamando o Uptime Kuma e os webhooks do Portainer) não passa por ela. As portas dos containers são as mesmas publicadas, por isso o `--dports` funciona depois do DNAT. A regra se perde no reboot: torne-a persistente pelo mecanismo da distro (ex.: `iptables-persistent`/`netfilter-persistent save`, ou uma unit systemd que rode o comando depois do `docker.service`). Repita o `nmap`: as três portas devem aparecer `filtered`.
+  O `-i "$IFACE"` limita a regra ao tráfego que chega pela placa de rede: o tráfego entre containers (o Backrest chamando o Uptime Kuma e os webhooks do Portainer) não passa por ela. As portas dos containers são as mesmas publicadas, por isso o `--dports` funciona depois do DNAT. A regra se perde no reboot: torne-a persistente pelo mecanismo da distro (ex.: `iptables-persistent`/`netfilter-persistent save`, ou uma unit systemd que rode o comando depois do `docker.service`). Repita o `nmap` externo: as três portas devem aparecer `filtered`.
+
+  **Alcance da regra:** ela cobre só o acesso **direto** vindo da internet pela placa de rede. Não cobre tráfego que volta ao host por hairpin NAT nem o que sai do relay do coturn em direção ao próprio IP público. Esse caminho é fechado de outro modo: o coturn tem `no-tcp-relay` (sem alocações TCP), e as três portas são TCP; o relay UDP continua liberado para o IP público porque o Janus só anuncia `177.222.28.173:20000-20499`.
 - [ ] **Restauração ensaiada** numa VM ([recuperacao-desastre.md](recuperacao-desastre.md)); registre o tempo.
 - [ ] **Ciclo completo:** merge de um PR de patch; na manhã seguinte, versão nova e push do Kuma verde.
 - [ ] **Teste de chamada** com 8 a 10 participantes por 15 min; depois anunciar o recurso.

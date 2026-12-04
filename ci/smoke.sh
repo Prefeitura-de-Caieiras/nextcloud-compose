@@ -31,8 +31,8 @@ check_coturn_conf() {
     denied-peer-ip=172.16.0.0-172.31.255.255 \
     denied-peer-ip=192.168.0.0-192.168.255.255 \
     denied-peer-ip=127.0.0.0-127.255.255.255 \
-    denied-peer-ip=177.222.28.173 \
-    no-cli use-auth-secret; do
+    denied-peer-ip=198.18.0.0-198.19.255.255 \
+    no-tcp-relay no-cli use-auth-secret; do
     grep -qxF "$line" <<<"$conf" || return 1
   done
   grep -q '^external-ip=' <<<"$conf"

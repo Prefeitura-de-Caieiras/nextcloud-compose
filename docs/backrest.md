@@ -208,7 +208,7 @@ Não use o plano `nextcloud` para isso: o `on-success.sh` dele chamaria os webho
 
 ## Uptime Kuma
 
-- **Push monitor "Backup noturno":** intervalo de heartbeat de 26h (93600 s). A URL de push gerada
+- **Push monitor `backup-diario`:** intervalo de heartbeat de 26h (93600 s). A URL de push gerada
   vai em `KUMA_PUSH_URL`, com o nome do container: `http://uptime-kuma:3001/api/push/<token>?status=up`.
 - **Recomendado:** um monitor HTTP com palavra-chave em `status.php` do Nextcloud, esperando
   `"maintenance":false`. Ele alerta se a manutenção ficar presa por qualquer motivo, por exemplo

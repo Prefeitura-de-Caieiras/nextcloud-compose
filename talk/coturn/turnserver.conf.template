@@ -38,11 +38,15 @@ denied-peer-ip=192.168.0.0-192.168.255.255
 denied-peer-ip=198.18.0.0-198.19.255.255
 denied-peer-ip=224.0.0.0-239.255.255.255
 denied-peer-ip=240.0.0.0-255.255.255.255
-# O próprio IP público: sem isso o relay alcançaria, pelo NAT 1:1, as portas do host.
-denied-peer-ip=177.222.28.173
 denied-peer-ip=::1
 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+# Sem alocações TCP (RFC 6062): o Talk só usa relay UDP. Sem isso o relay poderia abrir
+# conexões TCP para o próprio IP público (hairpin) e alcançar as portas TCP da LAN
+# (9443/9898/3001). O IP público NÃO pode ir em denied-peer-ip: o Janus anuncia só
+# 177.222.28.173:20000-20499 e os clientes em relay precisam chegar nele pelo coturn.
+no-tcp-relay
 
 # Sem interfaces de administração.
 no-cli

@@ -162,9 +162,12 @@ teardown() {
   export KUMA_PUSH_URL="http://kuma/api/push/x"
   run sh "$hooks/on-success.sh"
   [ "$status" -eq 0 ]
-  grep -- '--post-data' "$STUB_LOG" | grep -qF -- '-T 900'
-  ! grep -- '--post-data' "$STUB_LOG" | grep -vqF -- '-T 900'
-  grep -F 'api/push/x' "$STUB_LOG" | grep -qF -- '-T 30'
+  posts=$(grep -c -- '--post-data' "$STUB_LOG")
+  posts_900=$(grep -- '--post-data' "$STUB_LOG" | grep -cF -- '-T 900' || true)
+  [ "$posts" -eq 2 ]
+  [ "$posts_900" -eq "$posts" ]
+  push_30=$(grep -F 'api/push/x' "$STUB_LOG" | grep -cF -- '-T 30' || true)
+  [ "$push_30" -eq 1 ]
   first=$(grep -nF 'primeiro' "$STUB_LOG" | cut -d: -f1)
   last=$(grep -nF 'ultimo' "$STUB_LOG" | cut -d: -f1)
   [ "$first" -lt "$last" ]
