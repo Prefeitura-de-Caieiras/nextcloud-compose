@@ -115,6 +115,9 @@ teardown() {
   grep -- '--post-data' "$STUB_LOG" | grep -qF 'http://a'
   grep -- '--post-data' "$STUB_LOG" | grep -qF 'http://b'
   [ "$(grep -v -- '--post-data' "$STUB_LOG" | grep -cF 'http://kuma/api/push/x')" -eq 1 ]
+  # Portainer na LAN usa certificado autoassinado: só o webhook ignora a validação.
+  [ "$(grep -- '--post-data' "$STUB_LOG" | grep -c -- '--no-check-certificate')" -eq 2 ]
+  ! grep -v -- '--post-data' "$STUB_LOG" | grep -q -- '--no-check-certificate'
 }
 
 @test "on-success sem webhooks nem push só registra e sai com 0" {

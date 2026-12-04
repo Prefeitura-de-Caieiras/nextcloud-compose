@@ -12,9 +12,13 @@ networks:
   ops:
     name: ops
   # Rede da stack principal: o Uptime Kuma checa os serviços internos por ela.
+  # Rede dos serviços web da stack principal (compose.yml a declara como externa).
+  # Sub-rede fixa: o nginx e o Uptime Kuma dependem dela.
   proxy:
-    external: true
     name: proxy
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   nextcloud_config:

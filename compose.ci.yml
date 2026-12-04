@@ -7,6 +7,11 @@ networks:
   # Em produção vem da stack ops (compose.ops.yml); no CI cria-se localmente.
   ops-internal: !override
     name: ops-internal
+  proxy: !override
+    name: proxy
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   nextcloud_config: !override {}

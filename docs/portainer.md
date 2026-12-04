@@ -58,18 +58,20 @@ recuperação no cofre. Use o admin só para mudanças; o dia a dia da TI é com
 Ordem obrigatória: **`ops` primeiro**, depois `nextcloud`. A `ops` cria a rede `ops-internal`,
 que o `compose.yml` declara como externa.
 
-Atenção: a `ops` também declara como externos a rede `proxy` e os volumes `nextcloud_config`
-(e o `nextcloud_database` do `nextcloud`), que normalmente a stack `nextcloud` cria/usa. Num
-host novo, crie-os antes (os volumes já existem em produção):
+A `ops` também é dona da rede `proxy` (sub-rede `172.30.0.0/24`), que a `nextcloud` declara
+como externa: com a ordem `ops` > `nextcloud` não é preciso criar nenhuma rede à mão.
+
+Já os volumes externos e os diretórios do host precisam existir antes da primeira subida.
+Num host novo:
 
 ```bash
-docker network create --subnet 172.30.0.0/24 proxy
-docker volume create nextcloud_config
-docker volume create nextcloud_database
+docker volume create nextcloud_config      # declarado como externo nas duas stacks
+docker volume create nextcloud_database    # externo na stack nextcloud
+sudo mkdir -p /mnt/nextcloud /mnt/backup/restic /mnt/backup/restores
 ```
 
-Ao subir a `nextcloud`, o Docker Compose avisa que `proxy` não foi criada por ele; o aviso é
-esperado e inofensivo.
+(Em produção os volumes e o `/mnt/...` já existem; os dois primeiros diretórios `/mnt` são
+o armazenamento dos dados e o repositório do restic.)
 
 Descubra o GID do grupo `docker` do host (vai em `DOCKER_GID`):
 
@@ -128,9 +130,22 @@ Os valores reais ficam só no Portainer (e no cofre de senhas); nunca no Git.
    `https://<LAN_IP>:9443/api/stacks/webhooks/<token>`.
 3. Clique em **Update the stack** na `ops` para o Backrest receber o valor.
 
-As URLs contêm token: tratam-se como segredo. O hook `on-success.sh` faz um POST em cada uma
+As URLs contêm token: tratam-se como segredo.
+O Portainer usa certificado autoassinado na LAN; por isso o hook chama os webhooks com
+`wget --no-check-certificate`, de propósito (rede interna, sem exposição externa). O hook `on-success.sh` faz um POST em cada uma
 após o backup. Teste uma vez, manualmente, com **Backrest > Backup now** e confira o resultado
 em **Stacks** (data do último deploy).
+
+Se o webhook falhar, o hook `on-success` termina com erro e registra só o host da URL (o token
+não vai para o log): veja o log do hook no histórico da operação no Backrest. Para um teste
+manual único, a partir do container do Backrest, sem colar o token em logs compartilhados:
+
+```bash
+docker exec -it backrest sh -c 'for u in $PORTAINER_WEBHOOKS; do wget -q -T 30 -O /dev/null --no-check-certificate --post-data="" "$u"; echo "rc=$?"; done'
+```
+
+`rc=0` é sucesso (o Portainer redeploya a stack); outro valor aponta para rede, certificado ou
+token inválido.
 
 ## 6. Time `TI` com papel Operator
 
@@ -139,8 +154,15 @@ em **Stacks** (data do último deploy).
 3. **Environments > local**: aba **Manage access** (ou **Environments > local > Access**) >
    **Add access**, escolha o time `TI` e o papel **Operator**.
 
-Resultado esperado: a TI vê status e logs, reinicia containers e abre o console; não vê
-nem edita variáveis de ambiente e não altera stacks. Confirme entrando com um usuário do time.
+O que o Operator **pode** fazer: ver status e logs, reiniciar containers e abrir o console.
+O que **não** pode: criar ou editar stacks, nem alterar variáveis pela interface.
+
+Mas atenção, isto **não esconde os segredos**: quem abre o console de um container ou o
+**Inspect** dele enxerga o ambiente do container (por exemplo `POSTGRES_PASSWORD`,
+`WHITEBOARD_JWT_SECRET_KEY`, os `TALK_*`) e, no container do Backrest, as URLs de webhook em
+`PORTAINER_WEBHOOKS`, que contêm token. Risco **aceito** (decisão R16): os membros do time `TI`
+precisam ser pessoas de confiança, com acesso nominal, e a saída de alguém do time exige
+rotacionar os segredos que ele pôde ver. Confirme o papel entrando com um usuário do time.
 
 ## 7. Atualizar o próprio Portainer
 

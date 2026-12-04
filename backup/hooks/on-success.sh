@@ -48,7 +48,8 @@ if [ -n "${PORTAINER_WEBHOOKS:-}" ]; then
   set -f
   for url in $PORTAINER_WEBHOOKS; do
     host=$(url_host "$url")
-    if wget -q -T 30 -O /dev/null --post-data='' "$url" 2>/dev/null; then
+    # --no-check-certificate: o Portainer na LAN usa certificado autoassinado (docs/portainer.md).
+    if wget -q -T 30 -O /dev/null --no-check-certificate --post-data='' "$url" 2>/dev/null; then
       log "webhook de deploy chamado ($host)"
     else
       log "webhook de deploy falhou ($host)"

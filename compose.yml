@@ -3,11 +3,10 @@
 # Versões das imagens são literais aqui (o Renovate as atualiza).
 
 networks:
+  # Rede dos serviços web; criada pela stack ops (compose.ops.yml), que sobe antes.
   proxy:
+    external: true
     name: proxy
-    ipam:
-      config:
-        - subnet: 172.30.0.0/24
   backend:
     name: backend
   nextcloud:
