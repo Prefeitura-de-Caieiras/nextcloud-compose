@@ -93,8 +93,8 @@ services:
       retries: 5
 
   nextcloud:
-    # TODO Task 10: igualar à versão em produção
-    image: nextcloud:33.0.5-apache
+    # Igual à produção (occ status: 34.0.4). Nunca abaixo dela: o Nextcloud não faz downgrade.
+    image: nextcloud:34.0.4-apache
     container_name: nextcloud
     restart: unless-stopped
     depends_on:
@@ -135,8 +135,8 @@ services:
       start_period: 120s
 
   cron:
-    # TODO Task 10: igualar à versão em produção
-    image: nextcloud:33.0.5-apache
+    # Igual à produção (occ status: 34.0.4). Nunca abaixo dela: o Nextcloud não faz downgrade.
+    image: nextcloud:34.0.4-apache
     container_name: nextcloud-cron
     restart: unless-stopped
     entrypoint: /cron.sh

@@ -12,7 +12,7 @@ Internet --80/443--> nginx --> Nextcloud --> Postgres, Redis
    |--UDP 20000-20499--------------> Janus           (mídia do Talk)
 
 LAN: Portainer :9443 | Backrest :9898 | Uptime Kuma :3001
-Backup: Backrest (restic) --> NAS QNAP (NFS)
+Backup: Backrest (restic) --> NAS QNAP (SMB/CIFS em /mnt/backup)
 ```
 
 | Painel (só na LAN) | Para quê | Quem |

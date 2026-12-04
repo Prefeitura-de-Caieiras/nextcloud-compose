@@ -4,7 +4,7 @@ Cenário: servidor perdido, com o NAS QNAP e o repositório restic intactos. Sem
 
 ## Do que se precisa
 
-- Servidor novo com Docker, acesso ao NAS (NFS em `/mnt/backup`) e o IP público apontando para ele (portas 80, 443, 3478, 5349, UDP 49160-49200 e 20000-20499).
+- Servidor novo com Docker, acesso ao NAS (share SMB/CIFS do QNAP em `/mnt/backup`) e o IP público apontando para ele (portas 80, 443, 3478, 5349, UDP 49160-49200 e 20000-20499).
 - Cofre KeePassXC: senha do restic, senha do Backrest e valores de todas as variáveis das stacks.
 - Este repositório (público).
 
@@ -20,7 +20,7 @@ Cenário: servidor perdido, com o NAS QNAP e o repositório restic intactos. Sem
    sudo mkdir -p /mnt/backup/restores/dr
    rr() {
      docker run --rm -it --user 0:0 --entrypoint restic \
-       -v /mnt/backup/restic:/repo \
+       -v /mnt/backup/backup_incremental:/repo \
        -v /mnt/nextcloud:/target/data \
        -v nextcloud_config:/target/config \
        -v /mnt/backup/restores/dr:/target/dumps \

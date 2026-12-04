@@ -28,7 +28,7 @@ O que entra no snapshot:
 | `/source/config` | volume `nextcloud_config`, somente leitura |
 | `/source/dumps` | volume `backrest-dumps` (o `nextcloud.dump` gerado pelo `pre-backup.sh`) |
 
-O repositório restic fica em `/repo` (`/mnt/backup/restic`, NFS do QNAP). As restaurações vão
+O repositório restic fica em `/repo` (`/mnt/backup/backup_incremental`, share SMB/CIFS do QNAP). As restaurações vão
 para `/restores` (`/mnt/backup/restores`), que o Nextcloud enxerga, somente leitura, em `/mnt/restores`.
 
 ## Variáveis da stack (Portainer)

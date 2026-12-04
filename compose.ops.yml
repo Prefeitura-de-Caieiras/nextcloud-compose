@@ -80,7 +80,8 @@ services:
       # O pre-backup.sh grava o dump em /dumps; o snapshot o lê em /source/dumps.
       - backrest-dumps:/dumps
       - backrest-dumps:/source/dumps:ro
-      - /mnt/backup/restic:/repo
+      # Repositório restic existente (o mesmo do nxctl antigo), no share do QNAP.
+      - /mnt/backup/backup_incremental:/repo
       - /mnt/backup/restores:/restores
       - ./backup/hooks:/hooks:ro
       - backrest-data:/data
