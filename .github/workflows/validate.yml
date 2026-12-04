@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cp .env.example .env && docker compose -f compose.yml config -q
+      - run: ci/fake-env.sh && docker compose -f compose.yml config -q
       - run: ci/check-ports.sh compose.yml
 
   nginx:
@@ -48,15 +48,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Preparar dados falsos
         run: |
-          secrets="POSTGRES_PASSWORD COLLABORA_PASSWORD WHITEBOARD_JWT_SECRET_KEY
-            TALK_TURN_SECRET TALK_SIGNALING_SECRET TALK_HASHKEY TALK_BLOCKKEY TALK_INTERNAL_SECRET"
-          {
-            grep -v -E "^(LAN_IP|$(echo $secrets | tr ' ' '|'))=" .env.example
-            echo "LAN_IP=127.0.0.1"
-            for k in $secrets; do
-              echo "$k=$(openssl rand -hex 16)"
-            done
-          } > .env
+          ci/fake-env.sh
           echo "CI_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
           echo "CI_CERTS_DIR=$PWD/.ci-certs" >> "$GITHUB_ENV"
           ci/gen-certs.sh "$PWD/.ci-certs"

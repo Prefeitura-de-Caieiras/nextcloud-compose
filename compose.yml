@@ -218,19 +218,21 @@ services:
       - talk
       - proxy
     # Configuração pelas variáveis suportadas pela imagem (docker/README.md do upstream).
+    # Segredos com :? para o deploy falhar se algum estiver vazio (sem segredo vazio
+    # no backend nem valores padrão do server.conf.in).
     environment:
       HTTP_LISTEN: 0.0.0.0:8080
       TRUSTED_PROXIES: 172.30.0.0/24
-      HASH_KEY: ${TALK_HASHKEY}
-      BLOCK_KEY: ${TALK_BLOCKKEY}
-      INTERNAL_SHARED_SECRET_KEY: ${TALK_INTERNAL_SECRET}
+      HASH_KEY: ${TALK_HASHKEY:?defina TALK_HASHKEY}
+      BLOCK_KEY: ${TALK_BLOCKKEY:?defina TALK_BLOCKKEY}
+      INTERNAL_SHARED_SECRET_KEY: ${TALK_INTERNAL_SECRET:?defina TALK_INTERNAL_SECRET}
       NATS_URL: nats://nats:4222
       USE_JANUS: "1"
       JANUS_URL: ws://janus:8188
       # Backend único: só este Nextcloud pode usar o signaling.
       BACKENDS: caieiras
       BACKEND_CAIEIRAS_URLS: https://nextcloud.caieiras.sp.gov.br
-      BACKEND_CAIEIRAS_SHARED_SECRET: ${TALK_SIGNALING_SECRET}
+      BACKEND_CAIEIRAS_SHARED_SECRET: ${TALK_SIGNALING_SECRET:?defina TALK_SIGNALING_SECRET}
 
   coturn:
     image: coturn/coturn:4.19.2-alpine
@@ -264,4 +266,4 @@ services:
       - ./talk/coturn:/opt/coturn:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
     environment:
-      TALK_TURN_SECRET: ${TALK_TURN_SECRET}
+      TALK_TURN_SECRET: ${TALK_TURN_SECRET:?defina TALK_TURN_SECRET}

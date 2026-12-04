@@ -18,7 +18,13 @@ for f in "$@"; do
   args+=(-f "$f")
 done
 
-json=$(LAN_IP="$sentinel" docker compose "${args[@]}" config --format json)
+# Variáveis obrigatórias (${VAR:?...}) recebem um valor fictício: aqui só importam as portas.
+required=()
+while IFS= read -r var; do
+  required+=("$var=check-ports")
+done < <(grep -ohE '\$\{[A-Z_][A-Z0-9_]*:\?' "$@" | sed -E 's/^\$\{//; s/:\?$//' | sort -u)
+
+json=$(env "${required[@]}" LAN_IP="$sentinel" docker compose "${args[@]}" config --format json)
 
 violations=$(jq -r --arg lan "$sentinel" '
   def allowed($p):
