@@ -169,8 +169,10 @@ docs/                  # arquitetura, migração, recuperação de desastre
 - **LDAP:** usar LDAPS (636), ou StartTLS, com o AD, se hoje a conexão é LDAP simples (389).
 - **coturn:**
   - segredo compartilhado (`static-auth-secret`) igual ao configurado no Talk;
-  - `external-ip=177.222.28.173/<IP_DO_SERVIDOR>`;
+  - `external-ip=177.222.28.173` (só o IP público: com rede bridge, a forma `público/privado` faz o coturn anunciar o IP do container e liberar o IP privado como exceção ao `denied-peer-ip`);
   - `denied-peer-ip` para as faixas privadas (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`), para que o relay não vire porta de entrada na rede da prefeitura;
+  - `denied-peer-ip` também para `198.18.0.0/15`, multicast (`224.0.0.0/4`) e `240.0.0.0/4`; o IP público **não** entra (o Janus só anuncia `177.222.28.173:20000-20499` e os clientes em relay precisam alcançá-lo pelo coturn, ruling R21);
+  - `no-tcp-relay` (sem alocações TCP, RFC 6062; o Talk usa relay UDP): impede que o relay alcance, via hairpin, as portas TCP da LAN (9443/9898/3001);
   - `no-cli`, sem portas de administração expostas;
   - TLS (TURNS em 5349) com o certificado do certbot;
   - faixa de relay UDP limitada (ex.: 49160–49200) e liberada no firewall.

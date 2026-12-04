@@ -1,0 +1,30 @@
+#!/bin/sh
+# docker falso para os testes dos hooks: registra os argumentos em $STUB_LOG.
+#   STUB_FAIL_ON=<texto>  falha (exit 1) quando os argumentos contêm <texto>;
+#                         com pg_dump, escreve um dump parcial antes de falhar.
+#   STUB_EMPTY_DUMP=1     pg_dump termina com sucesso sem escrever nada.
+printf 'docker %s\n' "$*" >>"$STUB_LOG"
+
+fail=0
+if [ -n "${STUB_FAIL_ON:-}" ]; then
+  case "$*" in *"$STUB_FAIL_ON"*) fail=1 ;; esac
+fi
+
+case "$*" in
+  *pg_dump*)
+    if [ "$fail" -eq 1 ]; then
+      printf 'PGDMP-parcial'
+      echo "pg_dump: falha simulada" >&2
+      exit 1
+    fi
+    [ "${STUB_EMPTY_DUMP:-0}" = 1 ] && exit 0
+    printf 'PGDMP dump falso\n'
+    exit 0
+    ;;
+esac
+
+if [ "$fail" -eq 1 ]; then
+  echo "docker: falha simulada" >&2
+  exit 1
+fi
+exit 0

@@ -1,0 +1,57 @@
+# coturn do Talk (TURN/TURNS). Renderizado por entrypoint.sh na partida do container;
+# ${TALK_TURN_SECRET} vem das variáveis da stack e nunca vai para o Git.
+
+listening-port=3478
+tls-listening-port=5349
+# Faixa de relay UDP (publicada no compose e liberada no firewall).
+min-port=49160
+max-port=49200
+
+# Rede bridge do Docker: um único endereço de relay mapeado para o IP público.
+# Não usar a forma público/privado: o coturn anunciaria o IP do container e
+# liberaria o IP privado como exceção ao denied-peer-ip.
+external-ip=177.222.28.173
+realm=nextcloud.caieiras.sp.gov.br
+
+# Autenticação por segredo compartilhado com o Talk (credenciais temporárias).
+use-auth-secret
+static-auth-secret=${TALK_TURN_SECRET}
+fingerprint
+stale-nonce=600
+
+# TURNS com o certificado do certbot. O processo parte como root só para ler a chave
+# e depois troca para nobody (proc-user/proc-group).
+cert=/etc/letsencrypt/live/nextcloud.caieiras.sp.gov.br/fullchain.pem
+pkey=/etc/letsencrypt/live/nextcloud.caieiras.sp.gov.br/privkey.pem
+proc-user=nobody
+proc-group=nogroup
+
+# O relay não pode virar porta de entrada na rede da prefeitura nem no host.
+no-multicast-peers
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=224.0.0.0-239.255.255.255
+denied-peer-ip=240.0.0.0-255.255.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+# Sem alocações TCP (RFC 6062): o Talk só usa relay UDP. Sem isso o relay poderia abrir
+# conexões TCP para o próprio IP público (hairpin) e alcançar as portas TCP da LAN
+# (9443/9898/3001). O IP público NÃO pode ir em denied-peer-ip: o Janus anuncia só
+# 177.222.28.173:20000-20499 e os clientes em relay precisam chegar nele pelo coturn.
+no-tcp-relay
+
+# Sem interfaces de administração.
+no-cli
+
+no-software-attribute
+log-file=stdout
+simple-log
+pidfile=/tmp/turnserver.pid

@@ -1,0 +1,55 @@
+---
+# Override para homologação efêmera no CI (fake data, nada de /mnt nem Let's Encrypt).
+# Uso: docker compose -f compose.yml -f compose.ci.yml up -d
+# CI_CERTS_DIR aponta para o diretório gerado por ci/gen-certs.sh.
+
+networks:
+  # Em produção vem da stack ops (compose.ops.yml); no CI cria-se localmente.
+  ops-internal: !override
+    name: ops-internal
+  proxy: !override
+    name: proxy
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  nextcloud_config: !override {}
+  nextcloud_database: !override {}
+  nextcloud_data: {}
+  nextcloud_restores: {}
+
+services:
+  # Sem Let's Encrypt nem stack ops no CI.
+  certbot:
+    profiles: [never]
+
+  nginx:
+    volumes:
+      - ${CI_CERTS_DIR:-./.ci-certs}:/etc/letsencrypt:ro
+
+  nextcloud:
+    volumes:
+      - nextcloud_data:/var/www/html/data
+      - nextcloud_restores:/mnt/restores:ro
+    environment:
+      # Instalação automática com dados falsos; a senha é gerada no job.
+      NEXTCLOUD_ADMIN_USER: ci-admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${CI_ADMIN_PASSWORD:?defina CI_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost nextcloud.${DOMAIN}
+
+  cron:
+    volumes:
+      - nextcloud_data:/var/www/html/data
+      - nextcloud_restores:/mnt/restores:ro
+
+  # A imagem do GHCR só existe depois do workflow janus-image.yml; no PR constrói
+  # a partir do upstream na mesma tag fixa.
+  janus:
+    build: https://github.com/strukturag/nextcloud-spreed-signaling.git#v2.2.0:docker/janus
+    pull_policy: build
+
+  coturn:
+    volumes:
+      - ./talk/coturn:/opt/coturn:ro
+      - ${CI_CERTS_DIR:-./.ci-certs}:/etc/letsencrypt:ro

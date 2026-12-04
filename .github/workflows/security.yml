@@ -1,0 +1,83 @@
+---
+# Varredura de segredos (gitleaks, histórico completo) e de vulnerabilidades das imagens (Trivy).
+# Roda nos PRs, em push na main e semanalmente (CVEs novas surgem sem mudança no repositório).
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instalar gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.0
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download
+          curl -sSfL "${base}/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: Fixture gerado é detectado pelas regras padrão
+        run: |
+          ci/make-leak-fixture.sh "$RUNNER_TEMP/leak"
+          rc=0
+          gitleaks detect --no-git --source "$RUNNER_TEMP/leak" --redact || rc=$?
+          test "$rc" -eq 1
+      # Lê .gitleaks.toml (regras padrão, sem exceções) e varre todos os commits.
+      - run: gitleaks detect --source . --verbose --redact
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir as imagens próprias (ainda não publicadas no GHCR)
+        run: |
+          # Backrest: mesmo contexto do workflow backrest-image.yml.
+          docker build -t local/nextcloud-backrest:scan backup
+          # Janus: upstream na mesma tag fixa usada em compose.ci.yml.
+          tag=$(sed -n 's|.*nextcloud-spreed-signaling\.git#\(v[^:]*\):.*|\1|p' compose.ci.yml)
+          if [ -z "$tag" ]; then echo "tag do signaling não encontrada em compose.ci.yml" >&2; exit 1; fi
+          janus_version=$(sed -n 's|^  JANUS_VERSION: \(.*\)$|\1|p' .github/workflows/janus-image.yml)
+          docker build --build-arg "JANUS_VERSION=${janus_version}" -t local/janus:scan \
+            "https://github.com/strukturag/nextcloud-spreed-signaling.git#${tag}:docker/janus"
+      - name: Listar imagens publicadas das stacks
+        run: |
+          ci/fake-env.sh
+          docker compose --env-file .env -f compose.yml -f compose.ops.yml \
+            -f ops/portainer/compose.yml config --images \
+            | grep -v '^ghcr.io/prefeitura-de-caieiras/' | sort -u > images.txt
+          cat images.txt
+      - name: Instalar Trivy
+        env:
+          TRIVY_VERSION: 0.70.0
+        run: |
+          base=https://github.com/aquasecurity/trivy/releases/download
+          curl -sSfL "${base}/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin trivy
+      - name: Trivy
+        run: |
+          # Só vulnerabilidades: o scanner de segredos do Trivy dá falso positivo em bundles JS de terceiros
+          # (Portainer, Nextcloud); os segredos do repositório são cobertos pelo job gitleaks.
+          status=0
+          for image in $(cat images.txt) local/nextcloud-backrest:scan local/janus:scan; do
+            echo "::group::trivy $image"
+            trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 \
+              --scanners vuln --ignorefile .trivyignore.yaml "$image" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"

@@ -1,0 +1,6 @@
+# Usa as regras padrão do gitleaks. O fixture do teste de detecção não fica no
+# repositório: é gerado em tempo de execução por ci/make-leak-fixture.sh.
+title = "nextcloud-compose"
+
+[extend]
+useDefault = true

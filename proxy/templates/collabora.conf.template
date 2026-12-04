@@ -1,0 +1,82 @@
+server {
+	listen 80;
+	server_name collabora.${DOMAIN};
+
+	# Desafios ACME (certbot, webroot compartilhado)
+	location /.well-known/acme-challenge/ {
+		root /var/www/acme;
+	}
+
+	location / {
+		return 301 https://$host$request_uri;
+	}
+}
+
+server {
+	listen 443 ssl;
+	server_name collabora.${DOMAIN};
+
+	ssl_certificate /etc/letsencrypt/live/collabora.${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/collabora.${DOMAIN}/privkey.pem;
+
+	location / {
+		proxy_pass http://collabora:9980;
+
+		# Standard proxy headers
+	   	include /etc/nginx/snippets/proxy-headers.conf;
+
+		# WebSocket support (safe to keep even if not needed)
+	   	include /etc/nginx/snippets/websocket-support.conf;
+		proxy_read_timeout 360000s;
+	}
+
+	# static files
+	location ^~ /browser {
+		proxy_pass http://collabora:9980;
+		proxy_set_header Host $host;
+	}
+
+
+	# WOPI discovery URL
+	location ^~ /hosting/discovery {
+		proxy_pass http://collabora:9980;
+		proxy_set_header Host $host;
+	}
+
+
+	# Capabilities
+	location ^~ /hosting/capabilities {
+		proxy_pass http://collabora:9980;
+		proxy_set_header Host $host;
+	}
+
+	# Console de administração do Collabora: só a partir da LAN. Prefixos mais longos que
+	# /browser e /cool/, então têm precedência sobre eles (^~ = sem checar regex depois).
+	location ^~ /browser/dist/admin {
+		allow 10.0.0.0/8;
+		deny all;
+		proxy_pass http://collabora:9980;
+		proxy_set_header Host $host;
+	}
+
+	location ^~ /cool/adminws {
+		allow 10.0.0.0/8;
+		deny all;
+		proxy_pass http://collabora:9980;
+		proxy_http_version 1.1;
+		proxy_set_header Upgrade $http_upgrade;
+		proxy_set_header Connection "Upgrade";
+		proxy_set_header Host $host;
+		proxy_read_timeout 36000s;
+	}
+
+	# main websocket, download, presentation (legacy svg) and image upload
+	location ^~ /cool/ {
+		proxy_pass http://collabora:9980;
+		proxy_http_version 1.1;
+		proxy_set_header Upgrade $http_upgrade;
+		proxy_set_header Connection "Upgrade";
+		proxy_set_header Host $host;
+		proxy_read_timeout 36000s;
+	}
+}

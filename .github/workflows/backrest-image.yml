@@ -1,0 +1,59 @@
+---
+# Constrói o Backrest com docker-cli (backup/Dockerfile), usado pelos hooks de backup,
+# e publica em ghcr.io/prefeitura-de-caieiras/nextcloud-backrest com as tags
+# sha-<commit curto> e a versão do Backrest (lida do FROM do Dockerfile).
+# Ao mudar a versão no Dockerfile, atualizar a imagem do serviço backrest em compose.ops.yml.
+name: backrest-image
+
+on:
+  push:
+    branches: [main]
+    # Só o Dockerfile entra na imagem (os hooks são montados), então só ele dispara o build:
+    # assim a tag da versão não é sobrescrita por mudanças nos hooks ou testes.
+    paths:
+      - backup/Dockerfile
+      - .github/workflows/backrest-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# Publicações em fila (sem cancelar uma que já está enviando a imagem).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tags da imagem
+        id: tag
+        run: |
+          version=$(sed -n 's|^FROM garethgeorge/backrest:\([^ ]*\).*$|\1|p' backup/Dockerfile)
+          if [ -z "$version" ]; then
+            echo "versão do Backrest não encontrada em backup/Dockerfile" >&2
+            exit 1
+          fi
+          {
+            echo "tags<<EOF"
+            echo "${IMAGE}:${version}"
+            echo "${IMAGE}:sha-${GITHUB_SHA::7}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: backup
+          push: true
+          tags: ${{ steps.tag.outputs.tags }}

@@ -1,0 +1,12 @@
+# API WebSocket do Janus, usada só pelo signaling (rede interna talk). Sem Admin API.
+general: {
+	json = "plain"
+	ws = true
+	ws_port = 8188
+	wss = false
+}
+
+admin: {
+	admin_ws = false
+	admin_wss = false
+}

@@ -1,0 +1,3 @@
+# VideoRoom sem salas de demonstração; o signaling cria as salas sob demanda.
+general: {
+}

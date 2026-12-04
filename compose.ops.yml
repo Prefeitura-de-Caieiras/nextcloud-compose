@@ -1,0 +1,114 @@
+---
+# Stack de operação: socket-proxy, Backrest (backup restic com hooks) e Uptime Kuma.
+# Stack separada da principal no Portainer; sobe antes dela, porque define a rede
+# ops-internal que o certbot (compose.yml) usa.
+
+networks:
+  # Só o socket-proxy e os clientes da API do Docker (Backrest e certbot); sem saída.
+  ops-internal:
+    name: ops-internal
+    internal: true
+  # Backrest -> Uptime Kuma (push) e webhooks do Portainer.
+  ops:
+    name: ops
+  # Rede da stack principal: o Uptime Kuma checa os serviços internos por ela.
+  # Rede dos serviços web da stack principal (compose.yml a declara como externa).
+  # Sub-rede fixa: o nginx e o Uptime Kuma dependem dela.
+  proxy:
+    name: proxy
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  nextcloud_config:
+    external: true
+  backrest-dumps:
+  backrest-data:
+  backrest-config:
+  backrest-cache:
+  kuma-data:
+
+services:
+  socket-proxy:
+    # Proxy do socket do Docker com allowlist por método + regex de caminho (o proxy ancora com ^...$).
+    # Só libera o que os hooks usam: exec em nextcloud/postgres (Backrest) e restart do
+    # coturn (deploy-hook do certbot). Todo o resto (criar container, imagens, volumes...)
+    # recebe 403. Só aceita conexões dos containers backrest e certbot. Ver docs/backrest.md.
+    image: wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    # Sem root: precisa só do grupo dono do docker.sock (stat -c %g /var/run/docker.sock).
+    user: "65534:${DOCKER_GID:?defina DOCKER_GID}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - ops-internal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - -listenip=0.0.0.0
+      - -proxyport=2375
+      - -allowfrom=backrest,certbot
+      - -shutdowngracetime=5
+      # Negociação do cliente docker.
+      - -allowHEAD=(/v[0-9.]+)?/_ping
+      # _ping/version: cliente docker. O docker exec inspeciona o container alvo
+      # (containers/<nome>/json) e lê o código de saída (exec/<id>/json).
+      - -allowGET=(/v[0-9.]+)?/(_ping|version|containers/(nextcloud|postgres)/json|exec/[0-9a-f]+/json)
+      # Criar e iniciar exec só em nextcloud e postgres; restart só do coturn.
+      - -allowPOST=(/v[0-9.]+)?/(containers/(nextcloud|postgres)/exec|exec/[0-9a-f]+/start|containers/coturn/restart)
+
+  backrest:
+    # Construída de backup/Dockerfile pelo workflow backrest-image.yml (Backrest + docker-cli).
+    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.14.1
+    container_name: backrest
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    networks:
+      - ops-internal
+      - ops
+    ports:
+      - "${LAN_IP:?defina LAN_IP}:9898:9898"
+    volumes:
+      - /mnt/nextcloud:/source/data:ro
+      - nextcloud_config:/source/config:ro
+      # O pre-backup.sh grava o dump em /dumps; o snapshot o lê em /source/dumps.
+      - backrest-dumps:/dumps
+      - backrest-dumps:/source/dumps:ro
+      - /mnt/backup/restic:/repo
+      - /mnt/backup/restores:/restores
+      - ./backup/hooks:/hooks:ro
+      - backrest-data:/data
+      - backrest-config:/config
+      - backrest-cache:/cache
+    environment:
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+      TMPDIR: /tmp
+      TZ: America/Sao_Paulo
+      # Os hooks falam com o Docker só pelo socket-proxy.
+      DOCKER_HOST: tcp://socket-proxy:2375
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB}
+      # KUMA_PUSH_URL é obrigatória (alerta de 26h).
+      # PORTAINER_WEBHOOKS é opcional: vazia, o on-success.sh pula o deploy.
+      PORTAINER_WEBHOOKS: ${PORTAINER_WEBHOOKS:-}
+      KUMA_PUSH_URL: ${KUMA_PUSH_URL:?defina KUMA_PUSH_URL}
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.13
+    container_name: uptime-kuma
+    restart: unless-stopped
+    networks:
+      - ops
+      - proxy
+    ports:
+      - "${LAN_IP:?defina LAN_IP}:3001:3001"
+    volumes:
+      - kuma-data:/app/data

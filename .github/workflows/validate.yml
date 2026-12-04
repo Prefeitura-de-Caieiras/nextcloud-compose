@@ -1,0 +1,84 @@
+---
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR/branch cancela a validação anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yamllint shellcheck bats
+      - run: yamllint .
+      - name: Sem IPs internos no repositório (público)
+        run: |
+          if git grep -nE '10\.0\.40\.[0-9]+'; then
+            echo "IP interno encontrado; use placeholders (<IP_DO_SERVIDOR>, <IP_DO_NAS>...)" >&2
+            exit 1
+          fi
+      - name: shellcheck
+        run: |
+          shopt -s nullglob
+          files=(ci/*.sh backup/hooks/*.sh certbot/*.sh)
+          if [ "${#files[@]}" -gt 0 ]; then shellcheck "${files[@]}"; fi
+      - name: bats
+        run: |
+          dirs=()
+          for d in ci/tests backup/tests certbot/tests; do [ -d "$d" ] && dirs+=("$d"); done
+          bats "${dirs[@]}"
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/fake-env.sh && docker compose -f compose.yml config -q
+      - run: docker compose -f compose.ops.yml config -q
+      - run: ci/check-ports.sh compose.yml
+      - run: ci/check-ports.sh compose.ops.yml
+      - run: docker compose --env-file .env -f ops/portainer/compose.yml config -q
+      - run: ci/check-ports.sh ops/portainer/compose.yml
+
+  nginx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/nginx-test.sh
+
+  smoke:
+    needs: compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar dados falsos
+        run: |
+          ci/fake-env.sh
+          echo "CI_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+          echo "CI_CERTS_DIR=$PWD/.ci-certs" >> "$GITHUB_ENV"
+          ci/gen-certs.sh "$PWD/.ci-certs"
+          # Permissões de produção (root 0600) para o coturn provar que lê a chave.
+          ci/root-only-keys.sh "$PWD/.ci-certs"
+      - name: Subir a stack
+        run: docker compose -f compose.yml -f compose.ci.yml up -d
+      - name: Smoke test
+        run: ci/smoke.sh
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose -f compose.yml -f compose.ci.yml logs --no-color
+      - name: Derrubar a stack
+        if: always()
+        run: docker compose -f compose.yml -f compose.ci.yml down -v

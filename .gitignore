@@ -1,2 +1,4 @@
 .superpowers/
 .env
+*.swp
+.ci-certs/
