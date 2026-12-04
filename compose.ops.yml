@@ -1,0 +1,97 @@
+---
+# Stack de operação: docker-socket-proxy, Backrest (backup restic com hooks) e Uptime Kuma.
+# Stack separada da principal no Portainer; sobe antes dela, porque define a rede
+# ops-internal que o certbot (compose.yml) usa.
+
+networks:
+  # Só o socket-proxy e os clientes da API do Docker (Backrest e certbot); sem saída.
+  ops-internal:
+    name: ops-internal
+    internal: true
+  # Backrest -> Uptime Kuma (push) e webhooks do Portainer.
+  ops:
+    name: ops
+  # Rede da stack principal: o Uptime Kuma checa os serviços internos por ela.
+  proxy:
+    external: true
+    name: proxy
+
+volumes:
+  nextcloud_config:
+    external: true
+  backrest-dumps:
+  backrest-data:
+  backrest-config:
+  backrest-cache:
+  kuma-data:
+
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    networks:
+      - ops-internal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Liberado: /containers (exec do Backrest e restart do coturn pelo certbot), /exec,
+    # POST, e /_ping e /version (negociação do cliente docker). O resto é negado (403).
+    # Atenção: CONTAINERS=1 com POST=1 também permite criar e remover containers;
+    # por isso a rede ops-internal só tem clientes de confiança.
+    environment:
+      CONTAINERS: "1"
+      EXEC: "1"
+      POST: "1"
+      PING: "1"
+      VERSION: "1"
+      EVENTS: "0"
+
+  backrest:
+    # Construída de backup/Dockerfile pelo workflow backrest-image.yml (Backrest + docker-cli).
+    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.14.1
+    container_name: backrest
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    networks:
+      - ops-internal
+      - ops
+    ports:
+      - "${LAN_IP:?defina LAN_IP}:9898:9898"
+    volumes:
+      - /mnt/nextcloud:/source/data:ro
+      - nextcloud_config:/source/config:ro
+      # O pre-backup.sh grava o dump em /dumps; o snapshot o lê em /source/dumps.
+      - backrest-dumps:/dumps
+      - backrest-dumps:/source/dumps:ro
+      - /mnt/backup/restic:/repo
+      - /mnt/backup/restores:/restores
+      - ./backup/hooks:/hooks:ro
+      - backrest-data:/data
+      - backrest-config:/config
+      - backrest-cache:/cache
+    environment:
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+      TMPDIR: /tmp
+      TZ: America/Sao_Paulo
+      # Os hooks falam com o Docker só pelo socket-proxy.
+      DOCKER_HOST: tcp://socket-proxy:2375
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB}
+      # Opcionais: vazias, o on-success.sh pula o deploy e/ou o push.
+      PORTAINER_WEBHOOKS: ${PORTAINER_WEBHOOKS:-}
+      KUMA_PUSH_URL: ${KUMA_PUSH_URL:-}
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.13
+    container_name: uptime-kuma
+    restart: unless-stopped
+    networks:
+      - ops
+      - proxy
+    ports:
+      - "${LAN_IP:?defina LAN_IP}:3001:3001"
+    volumes:
+      - kuma-data:/app/data

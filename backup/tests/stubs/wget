@@ -1,0 +1,8 @@
+#!/bin/sh
+# wget falso para os testes dos hooks: registra os argumentos em $STUB_LOG.
+#   STUB_FAIL_ON=<texto>  falha (exit 1) quando os argumentos contêm <texto>.
+printf 'wget %s\n' "$*" >>"$STUB_LOG"
+if [ -n "${STUB_FAIL_ON:-}" ]; then
+  case "$*" in *"$STUB_FAIL_ON"*) echo "wget: falha simulada" >&2; exit 1 ;; esac
+fi
+exit 0

@@ -26,3 +26,8 @@ setup() {
   [ "$status" -eq 1 ]
   [[ "$output" == *49201* ]]
 }
+
+@test "check-ports aceita compose.ops.yml (portas presas a LAN_IP)" {
+  run ci/check-ports.sh compose.ops.yml
+  [ "$status" -eq 0 ]
+}

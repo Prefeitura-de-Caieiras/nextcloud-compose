@@ -32,7 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ci/fake-env.sh && docker compose -f compose.yml config -q
+      - run: docker compose -f compose.ops.yml config -q
       - run: ci/check-ports.sh compose.yml
+      - run: ci/check-ports.sh compose.ops.yml
 
   nginx:
     runs-on: ubuntu-latest
