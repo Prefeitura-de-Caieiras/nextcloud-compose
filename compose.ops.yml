@@ -96,7 +96,8 @@ services:
       DOCKER_HOST: tcp://socket-proxy:2375
       POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER}
       POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB}
-      # KUMA_PUSH_URL é obrigatória (alerta de 26h). PORTAINER_WEBHOOKS é opcional: vazia, o on-success.sh pula o deploy.
+      # KUMA_PUSH_URL é obrigatória (alerta de 26h).
+      # PORTAINER_WEBHOOKS é opcional: vazia, o on-success.sh pula o deploy.
       PORTAINER_WEBHOOKS: ${PORTAINER_WEBHOOKS:-}
       KUMA_PUSH_URL: ${KUMA_PUSH_URL:?defina KUMA_PUSH_URL}
 
