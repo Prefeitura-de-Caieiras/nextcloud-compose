@@ -1,6 +1,6 @@
 #!/bin/sh
 # Hook do Backrest antes do snapshot (CONDITION_SNAPSHOT_START, erro = cancelar):
-# liga a manutenção do Nextcloud e grava o dump do Postgres em $DUMP_DIR/nextcloud.dump.
+# liga a manutenção do Nextcloud e grava o dump do Postgres em /dumps/nextcloud.dump.
 # Em qualquer falha: apaga o dump, desliga a manutenção e sai com status != 0.
 # Sucesso: a manutenção fica ligada; o post-backup.sh a desliga ao fim do snapshot.
 set -eu
@@ -9,8 +9,7 @@ HOOK_NAME=pre-backup
 # shellcheck source=lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
 
-dump_dir=${DUMP_DIR:-/dumps}
-dump="$dump_dir/nextcloud.dump"
+dump=$DUMP_FILE
 tmp="$dump.tmp"
 # Container do Postgres (container_name em compose.yml).
 POSTGRES_CONTAINER=postgres
@@ -53,8 +52,7 @@ if [ ! -s "$tmp" ]; then
   log "pg_dump gerou dump vazio"
   exit 1
 fi
-# Formato custom (-Fc) começa com a assinatura PGDMP.
-if [ "$(dd if="$tmp" bs=5 count=1 2>/dev/null)" != PGDMP ]; then
+if ! is_pgdump "$tmp"; then
   log "dump sem a assinatura PGDMP"
   exit 1
 fi

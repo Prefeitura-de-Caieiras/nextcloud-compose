@@ -1,5 +1,5 @@
 ---
-# Stack de operação: docker-socket-proxy, Backrest (backup restic com hooks) e Uptime Kuma.
+# Stack de operação: socket-proxy, Backrest (backup restic com hooks) e Uptime Kuma.
 # Stack separada da principal no Portainer; sobe antes dela, porque define a rede
 # ops-internal que o certbot (compose.yml) usa.
 
@@ -27,24 +27,36 @@ volumes:
 
 services:
   socket-proxy:
-    image: tecnativa/docker-socket-proxy:v0.5.0
+    # Proxy do socket do Docker com allowlist por método + regex de caminho (o proxy ancora com ^...$).
+    # Só libera o que os hooks usam: exec em nextcloud/postgres (Backrest) e restart do
+    # coturn (deploy-hook do certbot). Todo o resto (criar container, imagens, volumes...)
+    # recebe 403. Só aceita conexões dos containers backrest e certbot. Ver docs/backrest.md.
+    image: wollomatic/socket-proxy:1.14.0
     container_name: socket-proxy
     restart: unless-stopped
+    # Sem root: precisa só do grupo dono do docker.sock (stat -c %g /var/run/docker.sock).
+    user: "65534:${DOCKER_GID:?defina DOCKER_GID}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     networks:
       - ops-internal
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    # Liberado: /containers (exec do Backrest e restart do coturn pelo certbot), /exec,
-    # POST, e /_ping e /version (negociação do cliente docker). O resto é negado (403).
-    # Atenção: CONTAINERS=1 com POST=1 também permite criar e remover containers;
-    # por isso a rede ops-internal só tem clientes de confiança.
-    environment:
-      CONTAINERS: "1"
-      EXEC: "1"
-      POST: "1"
-      PING: "1"
-      VERSION: "1"
-      EVENTS: "0"
+    command:
+      - -listenip=0.0.0.0
+      - -proxyport=2375
+      - -allowfrom=backrest,certbot
+      - -shutdowngracetime=5
+      # Negociação do cliente docker.
+      - -allowHEAD=(/v[0-9.]+)?/_ping
+      # _ping/version: cliente docker. O docker exec inspeciona o container alvo
+      # (containers/<nome>/json) e lê o código de saída (exec/<id>/json).
+      - -allowGET=(/v[0-9.]+)?/(_ping|version|containers/(nextcloud|postgres)/json|exec/[0-9a-f]+/json)
+      # Criar e iniciar exec só em nextcloud e postgres; restart só do coturn.
+      - -allowPOST=(/v[0-9.]+)?/(containers/(nextcloud|postgres)/exec|exec/[0-9a-f]+/start|containers/coturn/restart)
 
   backrest:
     # Construída de backup/Dockerfile pelo workflow backrest-image.yml (Backrest + docker-cli).

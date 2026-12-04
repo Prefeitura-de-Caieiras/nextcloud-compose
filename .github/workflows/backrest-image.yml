@@ -8,8 +8,10 @@ name: backrest-image
 on:
   push:
     branches: [main]
+    # Só o Dockerfile entra na imagem (os hooks são montados), então só ele dispara o build:
+    # assim a tag da versão não é sobrescrita por mudanças nos hooks ou testes.
     paths:
-      - backup/**
+      - backup/Dockerfile
       - .github/workflows/backrest-image.yml
   workflow_dispatch:
 

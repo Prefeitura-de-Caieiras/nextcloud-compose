@@ -13,6 +13,11 @@ setup() {
   unset STUB_FAIL_ON STUB_EMPTY_DUMP PORTAINER_WEBHOOKS KUMA_PUSH_URL
 }
 
+# Dump válido e recente, como o pre-backup.sh deixa.
+make_dump() {
+  printf 'PGDMP dump falso\n' >"$DUMP_DIR/nextcloud.dump"
+}
+
 teardown() {
   rm -rf "${work:?}"
 }
@@ -102,6 +107,7 @@ teardown() {
 }
 
 @test "on-success chama todos os webhooks e o push" {
+  make_dump
   export PORTAINER_WEBHOOKS="http://a http://b" KUMA_PUSH_URL="http://kuma/api/push/x"
   run sh "$hooks/on-success.sh"
   [ "$status" -eq 0 ]
@@ -112,14 +118,17 @@ teardown() {
 }
 
 @test "on-success sem webhooks nem push só registra e sai com 0" {
+  make_dump
   run sh "$hooks/on-success.sh"
   [ "$status" -eq 0 ]
   ! grep -q '^wget' "$STUB_LOG"
+  grep -qF 'maintenance:mode --off' "$STUB_LOG"
   [[ "$output" == *PORTAINER_WEBHOOKS* ]]
   [[ "$output" == *KUMA_PUSH_URL* ]]
 }
 
 @test "on-success falha visível se um webhook falha" {
+  make_dump
   export PORTAINER_WEBHOOKS="http://a/api/webhooks/tok-a http://b/api/webhooks/tok-b"
   export KUMA_PUSH_URL="http://kuma/api/push/tok-k" STUB_FAIL_ON=tok-a
   run sh "$hooks/on-success.sh"
@@ -131,6 +140,7 @@ teardown() {
 }
 
 @test "on-success não imprime os tokens das URLs" {
+  make_dump
   export PORTAINER_WEBHOOKS="https://portainer.lan:9443/api/stacks/webhooks/SEGREDO1"
   export KUMA_PUSH_URL="http://uptime-kuma:3001/api/push/SEGREDO2?status=up"
   run sh "$hooks/on-success.sh"
@@ -143,8 +153,64 @@ teardown() {
   [[ "$output" != *SEGREDO* ]]
 }
 
+@test "on-success desliga a manutenção antes do deploy" {
+  make_dump
+  export PORTAINER_WEBHOOKS="http://a http://b" KUMA_PUSH_URL="http://kuma/api/push/x"
+  run sh "$hooks/on-success.sh"
+  [ "$status" -eq 0 ]
+  off=$(grep -nF 'exec -u www-data nextcloud php occ maintenance:mode --off' "$STUB_LOG" | head -1 | cut -d: -f1)
+  first_post=$(grep -n -- '--post-data' "$STUB_LOG" | head -1 | cut -d: -f1)
+  [ -n "$off" ] && [ -n "$first_post" ]
+  [ "$off" -lt "$first_post" ]
+}
+
+@test "on-success não faz deploy nem push se a manutenção não desliga" {
+  make_dump
+  export PORTAINER_WEBHOOKS="http://a http://b" KUMA_PUSH_URL="http://kuma/api/push/x"
+  export STUB_FAIL_ON='maintenance:mode --off'
+  run sh "$hooks/on-success.sh"
+  [ "$status" -ne 0 ]
+  ! grep -q '^wget' "$STUB_LOG"
+  [[ "$output" == *"manutenção"* ]]
+}
+
+@test "on-success recusa deploy e push sem dump" {
+  export PORTAINER_WEBHOOKS="http://a" KUMA_PUSH_URL="http://kuma/api/push/x"
+  run sh "$hooks/on-success.sh"
+  [ "$status" -ne 0 ]
+  ! grep -q '^wget' "$STUB_LOG"
+  [[ "$output" == *"dump"* ]]
+}
+
+@test "on-success recusa deploy e push com dump vazio" {
+  : >"$DUMP_DIR/nextcloud.dump"
+  export PORTAINER_WEBHOOKS="http://a" KUMA_PUSH_URL="http://kuma/api/push/x"
+  run sh "$hooks/on-success.sh"
+  [ "$status" -ne 0 ]
+  ! grep -q '^wget' "$STUB_LOG"
+  [[ "$output" == *"dump"* ]]
+}
+
+@test "on-success recusa deploy e push com dump inválido" {
+  echo "pg_dump: error" >"$DUMP_DIR/nextcloud.dump"
+  export PORTAINER_WEBHOOKS="http://a" KUMA_PUSH_URL="http://kuma/api/push/x"
+  run sh "$hooks/on-success.sh"
+  [ "$status" -ne 0 ]
+  ! grep -q '^wget' "$STUB_LOG"
+}
+
+@test "on-success recusa deploy e push com dump de mais de 24h" {
+  make_dump
+  touch -t 202001010000 "$DUMP_DIR/nextcloud.dump"
+  export PORTAINER_WEBHOOKS="http://a" KUMA_PUSH_URL="http://kuma/api/push/x"
+  run sh "$hooks/on-success.sh"
+  [ "$status" -ne 0 ]
+  ! grep -q '^wget' "$STUB_LOG"
+  [[ "$output" == *"24h"* ]]
+}
+
 @test "nenhum hook imprime o ambiente" {
-  run grep -E 'env|printenv|set -x' "$hooks"/*.sh
+  run grep -wE 'env|printenv|set -x' "$hooks"/*.sh
   [ "$status" -eq 1 ]
   [ -z "$output" ]
 }

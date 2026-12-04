@@ -1,16 +1,34 @@
 #!/bin/sh
-# Hook do Backrest após snapshot bem-sucedido (CONDITION_SNAPSHOT_SUCCESS).
-# Deve vir DEPOIS do post-backup.sh na lista de hooks do plano: o deploy recria
-# containers e não pode correr junto com o desligamento da manutenção.
-#   1. GET em KUMA_PUSH_URL (heartbeat "backup ok" do push monitor);
-#   2. POST em cada URL de PORTAINER_WEBHOOKS (separadas por espaço): deploy pós-backup.
-# Variável ausente/vazia = etapa pulada (sai com 0). Falha de alguma chamada = status != 0.
+# Hook do Backrest após snapshot bem-sucedido (CONDITION_SNAPSHOT_SUCCESS). Em ordem:
+#   1. desliga a manutenção (idempotente). O Backrest decide a ordem entre este hook e
+#      o post-backup.sh; o deploy recria o container do Nextcloud, então a manutenção
+#      precisa estar desligada ANTES dele. Se não desligar: nada de push nem deploy;
+#   2. confere o dump do Postgres (existe, formato -Fc, de até 24h). Sem ele o snapshot
+#      não tem o banco: nada de push nem deploy;
+#   3. GET em KUMA_PUSH_URL (heartbeat "backup ok" do push monitor);
+#   4. POST em cada URL de PORTAINER_WEBHOOKS (separadas por espaço): deploy pós-backup.
+# Variável ausente/vazia = etapa pulada (sai com 0). Qualquer falha = status != 0.
 # Só o host das URLs aparece no log: o token está na própria URL.
 set -eu
 
 HOOK_NAME=on-success
 # shellcheck source=lib.sh source-path=SCRIPTDIR
 . "$(dirname "$0")/lib.sh"
+
+if ! maintenance --off; then
+  log "NÃO conseguiu desligar a manutenção: push e deploy cancelados (occ maintenance:mode --off)"
+  exit 1
+fi
+log "manutenção desligada"
+
+if ! is_pgdump "$DUMP_FILE"; then
+  log "dump do Postgres ausente, vazio ou inválido: push e deploy cancelados"
+  exit 1
+fi
+if [ -z "$(find "$DUMP_FILE" -mmin -1440)" ]; then
+  log "dump do Postgres com mais de 24h: push e deploy cancelados"
+  exit 1
+fi
 
 failed=0
 
