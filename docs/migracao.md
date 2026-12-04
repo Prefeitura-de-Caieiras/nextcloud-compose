@@ -34,7 +34,16 @@ O coturn anuncia só o IP público; o signaling e o Whiteboard usam a URL públi
 
 1. **Backup final** com a stack antiga (manutenção ligada); `restic snapshots` e anote o ID.
 2. **Parar a stack antiga:** `docker compose down` (sem `-v`). Desative o cron do `backup_semanal.sh` e o timer do certbot do host (`systemctl disable --now certbot.timer`).
-3. **Portainer:** em `ops/portainer`, `docker compose up -d`; configure conforme [portainer.md](portainer.md). Stack **`ops` primeiro**, depois `nextcloud` com as variáveis de produção (inclui `KUMA_PUSH_URL` e `DOCKER_GID`).
+3. **Portainer:** em `ops/portainer`, `docker compose up -d`; configure conforme [portainer.md](portainer.md). Antes da primeira stack:
+   - imagens `janus` e `nextcloud-backrest` publicadas no GHCR e legíveis pelo host (workflows rodados na `main`, pacotes públicos ou registry só leitura no Portainer; [portainer.md](portainer.md) §4.1);
+   - **`config.json` do Backrest com autenticação já gravado no volume `ops_backrest-config`** ([portainer.md](portainer.md) §4.2). Sem isso, o Backrest sobe sem login e qualquer um na LAN cria hooks (comandos) nele.
+
+   Stack **`ops` primeiro** com `LAN_IP`, `DOCKER_GID`, `POSTGRES_USER`, `POSTGRES_DB` (iguais aos da `nextcloud`), `PORTAINER_WEBHOOKS` vazia e `KUMA_PUSH_URL=http://uptime-kuma:3001/api/push/pendente` (provisória: o token real só existe depois de configurar o Uptime Kuma, que está nesta mesma stack). Logo após o deploy:
+   - abra `http://<LAN_IP>:9898` e confirme que o Backrest **pede login**;
+   - abra `http://<LAN_IP>:3001` e **crie na hora** o admin do Uptime Kuma (até lá, quem chegar primeiro na LAN o cria);
+   - crie o push monitor "Backup noturno" (26h), copie a URL de push, troque `KUMA_PUSH_URL` na stack `ops` e clique em **Update the stack** ([portainer.md](portainer.md) §5.1). Não rode backup antes disso.
+
+   Depois, a stack `nextcloud` com as variáveis de produção.
    **Certificados:** reutilize o `/etc/letsencrypt` existente (o container `certbot` renova por webroot; o nginx o lê direto do host). Com o host-certbot já desativado e o nginx no ar, valide: `docker exec certbot certbot renew --dry-run` deve terminar sem erros. Se falhar, a porta 80 ou o webroot (`/.well-known/acme-challenge/`) não estão chegando ao nginx.
 4. **Validar:** `status.php` com a mesma `versionstring`; login de usuário do AD; abrir um `.docx` (Collabora) e um quadro (Whiteboard); "Visão geral" do admin sem avisos novos.
 5. **Talk:**
@@ -43,8 +52,8 @@ O coturn anuncia só o IP público; o signaling e o Whiteboard usam a URL públi
    - `occ talk:stun:add nextcloud.caieiras.sp.gov.br:3478`
    - Esperado: chamada entre celular em 4G e PC da LAN.
 6. **Armazenamento externo "Restaurações":** tipo Local, `/mnt/restores`, somente para o grupo `TI` (`occ files_external:create` e `files_external:applicable --add-group=TI`).
-7. **Backrest:** siga [backrest.md](backrest.md) (autenticação **antes** de abrir a interface). Adote `/repo` com a senha nova; plano `nextcloud` (01:00, 7/4/12, hooks); prune e `check` semanais. Rode um backup manual: esperado sucesso, manutenção desligada no fim e webhooks chamados.
-8. **Uptime Kuma:** monitores HTTPS `status.php` (palavra `"maintenance":false`), Collabora `/hosting/discovery`, signaling `/standalone-signaling/api/v1/welcome`, TCP do AD (636 ou 389), TCP `coturn:3478`, push `backup-diario` (26h), espaço do NAS (alerta do QNAP em 80%). Notificação por e-mail SMTP.
+7. **Backrest:** siga [backrest.md](backrest.md) (a autenticação já foi gravada no passo 3; entre com o usuário do cofre). Adote `/repo` com a senha nova; crie **os dois planos**: `nextcloud` (01:00, 7/4/12, hooks na ordem da tabela) e `desligar-manutencao` (sem agenda, só o hook `post-backup.sh`; é o que a equipe de TI usa no runbook [desligar-manutencao](runbooks/desligar-manutencao.md)); prune e `check` semanais. Defina `PORTAINER_WEBHOOKS` (`nextcloud` primeiro, `ops` por último; [portainer.md](portainer.md) §5.3). Rode um backup manual do plano `nextcloud`: esperado sucesso, manutenção desligada no fim e webhooks chamados (o log da operação pode ficar cortado no fim, porque o redeploy da `ops` recria o Backrest; confira a data do deploy em **Stacks**). Rode também o plano `desligar-manutencao` uma vez: sucesso, sem deploy.
+8. **Uptime Kuma:** monitores HTTPS `https://nextcloud.caieiras.sp.gov.br/status.php` (palavra `"maintenance":false`), `https://collabora.caieiras.sp.gov.br/hosting/discovery`, signaling `/standalone-signaling/api/v1/welcome`, TCP do AD (636 ou 389), TCP `coturn:3478`, push `backup-diario` (26h, já criado no passo 3), espaço do NAS (alerta do QNAP em 80%). Nos dois monitores HTTPS (vhosts `nextcloud.` e `collabora.`), ligue **Certificate Expiry Notification** (aviso de certificado perto de vencer, caso a renovação do certbot falhe em silêncio). Notificação por e-mail SMTP.
 
 ## Rollback
 
@@ -62,6 +71,14 @@ Vale a qualquer momento antes do ponto sem volta.
 
 - [ ] **GitHub:** repo público; `main` protegida com PR e checks `lint`, `compose`, `nginx`, `smoke`, `gitleaks`, `trivy`; instalar o Renovate.
 - [ ] **Scan externo:** `nmap -Pn -p- 177.222.28.173` e `nmap -sU -p 3478 177.222.28.173`. Abertos só 80, 443, 3478, 5349 e as faixas UDP do coturn e do Janus.
+  - **Portas da LAN atrás do NAT 1:1.** Portainer (9443), Backrest (9898) e Uptime Kuma (3001) estão publicados só no `LAN_IP`, mas com NAT 1:1 o firewall traduz o IP público para esse mesmo `LAN_IP`: se o firewall de borda não filtrar, elas **ficam alcançáveis da internet**. Se o `nmap` externo mostrar alguma delas aberta, peça o bloqueio no firewall de borda (preferível) ou, no host, restrinja à rede interna na cadeia `DOCKER-USER` (que o Docker consulta antes das próprias regras e não apaga):
+
+    ```bash
+    IFACE=$(ip -o route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')   # interface da LAN/NAT
+    sudo iptables -I DOCKER-USER -i "$IFACE" -p tcp -m multiport --dports 9443,9898,3001 ! -s 10.0.0.0/8 -j DROP
+    ```
+
+    O `-i "$IFACE"` limita a regra ao tráfego que chega pela placa de rede: o tráfego entre containers (o Backrest chamando o Uptime Kuma e os webhooks do Portainer) não passa por ela. As portas dos containers são as mesmas publicadas, por isso o `--dports` funciona depois do DNAT. A regra se perde no reboot: torne-a persistente pelo mecanismo da distro (ex.: `iptables-persistent`/`netfilter-persistent save`, ou uma unit systemd que rode o comando depois do `docker.service`). Repita o `nmap`: as três portas devem aparecer `filtered`.
 - [ ] **Restauração ensaiada** numa VM ([recuperacao-desastre.md](recuperacao-desastre.md)); registre o tempo.
 - [ ] **Ciclo completo:** merge de um PR de patch; na manhã seguinte, versão nova e push do Kuma verde.
 - [ ] **Teste de chamada** com 8 a 10 participantes por 15 min; depois anunciar o recurso.

@@ -4,6 +4,8 @@
 # Uso: ci/fake-env.sh [saída]   (padrão: .env na raiz do repo)
 set -euo pipefail
 
+command -v openssl >/dev/null || { echo "fake-env.sh: openssl não encontrado" >&2; exit 1; }
+
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 out=${1:-$root/.env}
 

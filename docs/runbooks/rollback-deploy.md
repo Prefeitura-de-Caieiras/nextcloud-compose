@@ -12,8 +12,8 @@ Um deploy (após merge) quebrou o serviço e é preciso voltar a configuração 
 1. Identifique o commit do merge problemático: `git log --oneline main`.
 2. Crie a branch e reverta: `git revert <sha>` (use `-m 1` se for commit de merge) e abra o PR.
 3. Aguarde os checks e faça o merge do PR.
-4. **Dispare o webhook manualmente** no Portainer: em **Stacks**, abra a stack afetada (`nextcloud` ou `ops`), em **GitOps updates** use **Pull and redeploy**. ![captura](img/portainer-pull-redeploy.png)
-5. Urgência na mesma noite: antes do passo 4, rode **Backup now** no Backrest e aguarde terminar com sucesso. Depois dispare o redeploy. Sem urgência, deixe o próximo backup das 01:00 chamar os webhooks.
+4. **Backup primeiro.** Sem urgência, não faça mais nada: o backup das 01:00 chama os webhooks e aplica o rollback. Com urgência na mesma noite, rode **Backup now** no Backrest (plano `nextcloud`) e aguarde terminar com sucesso; esse backup já chama os webhooks e aplica o rollback (siga para o passo 6).
+5. Só se o backup do passo 4 terminou com sucesso mas o deploy não aconteceu (data do último deploy não mudou no Portainer): **dispare o webhook manualmente** no Portainer: em **Stacks**, abra a stack afetada (`nextcloud` ou `ops`), em **GitOps updates** use **Pull and redeploy**. Nunca redeploye sem um backup bem-sucedido logo antes. ![captura](img/portainer-pull-redeploy.png)
 6. Confira no Uptime Kuma e em `status.php`.
 
 ## Como saber que deu certo

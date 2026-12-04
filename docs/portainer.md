@@ -83,6 +83,40 @@ getent group docker | cut -d: -f3        # ou: stat -c %g /var/run/docker.sock
 O socket-proxy roda sem root (`65534`) e precisa desse GID para ler o `docker.sock`. O valor
 muda de host para host: nunca copie de outro servidor.
 
+### 4.1 Imagens próprias no GHCR publicadas e legíveis
+
+Duas imagens da stack são construídas por este repositório e publicadas no GHCR:
+`ghcr.io/prefeitura-de-caieiras/janus` (stack `nextcloud`) e
+`ghcr.io/prefeitura-de-caieiras/nextcloud-backrest` (stack `ops`). O primeiro deploy **falha**
+se alguma delas não existir ou não puder ser baixada:
+
+1. No GitHub, **Actions**: rode `janus-image` e `backrest-image` na `main` (**Run workflow**) e
+   espere os dois terminarem com sucesso.
+2. Pacotes novos no GHCR nascem **privados**, e o Portainer não tem credencial do GHCR. Em
+   **Organização > Packages > `janus` > Package settings > Change visibility**, torne o pacote
+   **público**; repita para `nextcloud-backrest`. (Alternativa: em **Registries > Add registry**
+   no Portainer, cadastre o `ghcr.io` com um token **só de leitura** de pacotes, `read:packages`.)
+3. Confira do host: `docker pull ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:<tag>` e
+   `docker pull ghcr.io/prefeitura-de-caieiras/janus:<tag>`, com as tags do `compose.ops.yml` e
+   do `compose.yml`.
+
+### 4.2 Autenticação do Backrest ANTES do primeiro deploy da `ops`
+
+Sem `config.json`, o Backrest sobe **sem autenticação**, e a API dele aceita hooks (comandos
+arbitrários) de qualquer um na LAN. Por isso o `config.json` com o usuário vai para o volume
+**antes** do primeiro deploy da stack `ops`, nunca depois:
+
+```bash
+docker volume create ops_backrest-config   # nome = <stack>_backrest-config
+# config.json preparado conforme docs/backrest.md (seção "Primeira subida"), com "auth" preenchido
+docker run --rm -i -v ops_backrest-config:/config alpine:3 sh -c 'cat > /config/config.json' < config.json
+shred -u config.json   # o arquivo local tem o hash da senha (e a senha do restic, se incluída)
+```
+
+O Portainer cria a stack com o nome `ops`, então o Compose usa o volume `ops_backrest-config`
+já existente. Depois do deploy, abra `http://<LAN_IP>:9898`: a interface **tem de pedir login**.
+Se não pedir, derrube a stack `ops` e refaça este passo.
+
 ## 5. Criar as stacks Git
 
 Para cada stack: **Stacks > Add stack > Repository**.
@@ -101,14 +135,39 @@ Campos comuns:
 
 ### 5.1 Stack `ops` (primeiro)
 
-- **Name**: `ops`
+Pré-requisitos: seções 4.1 (imagem `nextcloud-backrest` publicada e legível) e 4.2
+(`config.json` do Backrest com autenticação já no volume).
+
+- **Name**: `ops` (o nome define o prefixo dos volumes, ex.: `ops_backrest-config`)
 - **Compose path**: `compose.ops.yml`
-- **Environment variables**: `DOCKER_GID`, `KUMA_PUSH_URL` e `PORTAINER_WEBHOOKS` (deixe este
-  vazio por enquanto; é preenchido em 5.3). Confira o `.env.example` para o resto: o `ops`
-  só usa as variáveis dessa seção do arquivo.
+- **Environment variables** (todas as que o `compose.ops.yml` usa):
+
+  | Variável | Valor |
+  |---|---|
+  | `LAN_IP` | IP do servidor na LAN (portas 9898 e 3001 só nele) |
+  | `DOCKER_GID` | GID do grupo dono do `docker.sock` (seção 4) |
+  | `POSTGRES_USER`, `POSTGRES_DB` | os **mesmos** valores da stack `nextcloud` (usados no `pg_dump`) |
+  | `KUMA_PUSH_URL` | no primeiro deploy, o valor provisório `http://uptime-kuma:3001/api/push/pendente` (ver abaixo) |
+  | `PORTAINER_WEBHOOKS` | vazio por enquanto; preenchido em 5.3 |
+
+  As demais variáveis do `.env.example` (senhas, `TALK_*`, Collabora, Whiteboard) **não** vão
+  na `ops`.
 
 Clique em **Deploy the stack**. Depois, abra a stack, copie a **URL do webhook** (seção
 GitOps updates) e guarde-a.
+
+**Por que `KUMA_PUSH_URL` provisória:** a variável é obrigatória (`:?`), mas o token do push só
+existe depois que o Uptime Kuma, que está nesta mesma stack, é configurado. Então:
+
+1. Faça o primeiro deploy com `KUMA_PUSH_URL=http://uptime-kuma:3001/api/push/pendente`.
+2. **Imediatamente** abra `http://<LAN_IP>:3001` e crie o usuário admin do Uptime Kuma: até
+   isso ser feito, quem chegar primeiro na LAN cria o admin. Senha longa, guardada no cofre.
+3. Crie o push monitor "Backup noturno" ([backrest.md](backrest.md), seção Uptime Kuma) e copie a
+   URL de push (`http://uptime-kuma:3001/api/push/<token>?status=up`).
+4. Edite a stack `ops`, troque `KUMA_PUSH_URL` pela URL real e clique em **Update the stack**.
+
+Enquanto a URL provisória estiver lá, um backup que der certo termina com o `on-success.sh` em
+erro (o push para `.../pendente` falha): não rode backups antes do passo 4.
 
 ### 5.2 Stack `nextcloud`
 
@@ -127,9 +186,19 @@ Os valores reais ficam só no Portainer (e no cofre de senhas); nunca no Git.
 
 1. Na stack `nextcloud` copie a URL do webhook (**GitOps updates**, campo do webhook).
 2. Edite a stack `ops` e defina a variável `PORTAINER_WEBHOOKS` com as duas URLs separadas por
-   espaço (primeiro `ops`, depois `nextcloud`), no formato
+   espaço, **primeiro a da `nextcloud` e por último a da `ops`**, no formato
    `https://<LAN_IP>:9443/api/stacks/webhooks/<token>`.
 3. Clique em **Update the stack** na `ops` para o Backrest receber o valor.
+
+A ordem importa (decisão R20): o `on-success.sh` roda **dentro** do container do Backrest, e o
+redeploy da `ops` recria esse container. Com a `ops` por último, o deploy da `nextcloud` já foi
+chamado (e concluído) antes. Mesmo assim, quando o redeploy da `ops` recria o Backrest, o log
+da operação no Backrest pode ficar **cortado** no fim (sem a linha do último webhook) e a
+operação pode aparecer como interrompida: confira o resultado em **Stacks** (data do último
+deploy) e no Uptime Kuma, não só no log do Backrest.
+
+O webhook de stack Git do Portainer pode só responder **depois** de concluir o redeploy (pull
+das imagens e recriação dos containers). Por isso o hook espera até 900 s por webhook.
 
 As URLs contêm token: tratam-se como segredo.
 O Portainer usa certificado autoassinado na LAN; por isso o hook chama os webhooks com
@@ -142,7 +211,7 @@ não vai para o log): veja o log do hook no histórico da operação no Backrest
 manual único, a partir do container do Backrest, sem colar o token em logs compartilhados:
 
 ```bash
-docker exec -it backrest sh -c 'for u in $PORTAINER_WEBHOOKS; do wget -q -T 30 -O /dev/null --no-check-certificate --post-data="" "$u"; echo "rc=$?"; done'
+docker exec -it backrest sh -c 'for u in $PORTAINER_WEBHOOKS; do wget -q -T 900 -O /dev/null --no-check-certificate --post-data="" "$u"; echo "rc=$?"; done'
 ```
 
 `rc=0` é sucesso (o Portainer redeploya a stack); outro valor aponta para rede, certificado ou

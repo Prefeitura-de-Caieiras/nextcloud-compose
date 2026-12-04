@@ -53,8 +53,20 @@ Runbooks (`docs/runbooks/`): [o serviço caiu](docs/runbooks/servico-caiu.md), [
 
 ## Validação local
 
-    cp .env.example .env
-    docker compose config -q
-    ci/check-ports.sh compose.yml
-    bats ci/tests
+Gera um `.env` com segredos falsos (precisa de `openssl`) e roda as mesmas checagens do CI:
+
+    ci/fake-env.sh
+    docker compose -f compose.yml config -q && ci/check-ports.sh compose.yml
+    docker compose -f compose.ops.yml config -q && ci/check-ports.sh compose.ops.yml
+    docker compose --env-file .env -f ops/portainer/compose.yml config -q
+    bats ci/tests backup/tests certbot/tests
     ci/nginx-test.sh
+
+O smoke test completo (stack com dados falsos) está no job `smoke` de `.github/workflows/validate.yml`.
+
+## Domínio fixo
+
+`DOMAIN` existe em `.env.example`, mas na prática o projeto é **fixo em `caieiras.sp.gov.br`**: vários
+valores estão escritos por extenso (`OVERWRITECLIURL`, `aliasgroup1` do Collabora, URLs do Whiteboard e
+do signaling em `compose.yml`, `realm`, certificados e `external-ip` em `talk/coturn/turnserver.conf.template`).
+Trocar o domínio exige um PR que altere todos esses pontos (`git grep caieiras.sp.gov.br`), não só a variável.

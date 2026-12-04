@@ -39,7 +39,7 @@ para `/restores` (`/mnt/backup/restores`), que o Nextcloud enxerga, somente leit
 | `DOCKER_GID` | sim | GID do dono do `/var/run/docker.sock` (`stat -c %g /var/run/docker.sock`) |
 | `POSTGRES_USER`, `POSTGRES_DB` | sim | as mesmas da stack principal (`pg_dump`) |
 | `KUMA_PUSH_URL` | **sim, em produção** | push monitor do Uptime Kuma; é ele que dispara o alerta de 26h sem backup |
-| `PORTAINER_WEBHOOKS` | não | webhooks das stacks a reaplicar após o backup, separados por espaço |
+| `PORTAINER_WEBHOOKS` | não | webhooks das stacks a reaplicar após o backup, separados por espaço: **`nextcloud` primeiro, `ops` por último** ([portainer.md](portainer.md) §5.3) |
 
 As URLs de `KUMA_PUSH_URL` e `PORTAINER_WEBHOOKS` contêm token: são segredos. Os hooks só
 registram o host delas. `KUMA_PUSH_URL` é obrigatória: o `compose.ops.yml` recusa subir sem ela (`:?`). O `on-success.sh` ainda
@@ -106,7 +106,7 @@ A senha do Backrest e a do restic ficam no cofre de segredos, nunca no Git.
     decide a ordem dos hooks;
   - confere se o dump existe, é `-Fc` e tem menos de 24h;
   - faz o push do Uptime Kuma;
-  - chama os webhooks do Portainer.
+  - chama os webhooks do Portainer, na ordem de `PORTAINER_WEBHOOKS` (`nextcloud` primeiro, `ops` por último: o redeploy da `ops` recria o próprio Backrest e pode cortar o fim do log da operação), esperando até 900 s por cada um.
 
   Se a manutenção não desligar ou o dump não servir, **não** há push nem deploy, e o hook sai
   com erro (notificação). O Uptime Kuma também alerta quando o push não chega.
