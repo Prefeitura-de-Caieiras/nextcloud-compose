@@ -21,12 +21,7 @@ for t in "$root"/proxy/templates/*.template; do
   envsubst '${DOMAIN} ${COLLABORA_PORT} ${WHITEBOARD_PORT}' <"$t" >"$work/conf.d/$name"
 done
 
-for host in "nextcloud.$DOMAIN" "collabora.$DOMAIN"; do
-  d="$work/letsencrypt/live/$host"
-  mkdir -p "$d"
-  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$host" \
-    -keyout "$d/privkey.pem" -out "$d/fullchain.pem" 2>/dev/null
-done
+"$root/ci/gen-certs.sh" "$work/letsencrypt" "$DOMAIN"
 
 # O nginx resolve os upstreams (nextcloud, collabora, whiteboard) ao carregar a config;
 # --add-host aponta todos para loopback só para este teste de sintaxe.

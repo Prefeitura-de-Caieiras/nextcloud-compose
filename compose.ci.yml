@@ -1,0 +1,30 @@
+---
+# Override para homologação efêmera no CI (fake data, nada de /mnt nem Let's Encrypt).
+# Uso: docker compose -f compose.yml -f compose.ci.yml up -d
+# CI_CERTS_DIR aponta para o diretório gerado por ci/gen-certs.sh.
+
+volumes:
+  nextcloud_config: !override {}
+  nextcloud_database: !override {}
+  nextcloud_data: {}
+  nextcloud_restores: {}
+
+services:
+  nginx:
+    volumes:
+      - ${CI_CERTS_DIR:-./.ci-certs}:/etc/letsencrypt:ro
+
+  nextcloud:
+    volumes:
+      - nextcloud_data:/var/www/html/data
+      - nextcloud_restores:/mnt/restores:ro
+    environment:
+      # Instalação automática com dados falsos; a senha é gerada no job.
+      NEXTCLOUD_ADMIN_USER: ci-admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${CI_ADMIN_PASSWORD:?defina CI_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost nextcloud.${DOMAIN}
+
+  cron:
+    volumes:
+      - nextcloud_data:/var/www/html/data
+      - nextcloud_restores:/mnt/restores:ro

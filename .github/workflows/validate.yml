@@ -39,3 +39,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ci/nginx-test.sh
+
+  smoke:
+    needs: compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar dados falsos
+        run: |
+          {
+            grep -v -E '^(LAN_IP|POSTGRES_PASSWORD|COLLABORA_PASSWORD|WHITEBOARD_JWT_SECRET_KEY)=' .env.example
+            echo "LAN_IP=127.0.0.1"
+            for k in POSTGRES_PASSWORD COLLABORA_PASSWORD WHITEBOARD_JWT_SECRET_KEY; do
+              echo "$k=$(openssl rand -hex 16)"
+            done
+          } > .env
+          echo "CI_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+          echo "CI_CERTS_DIR=$PWD/.ci-certs" >> "$GITHUB_ENV"
+          ci/gen-certs.sh "$PWD/.ci-certs"
+      - name: Subir a stack
+        run: docker compose -f compose.yml -f compose.ci.yml up -d
+      - name: Smoke test
+        run: ci/smoke.sh
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose -f compose.yml -f compose.ci.yml logs --no-color
+      - name: Derrubar a stack
+        if: always()
+        run: docker compose -f compose.yml -f compose.ci.yml down -v
