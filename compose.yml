@@ -151,7 +151,7 @@ services:
       - /mnt/backup/restores:/mnt/restores:ro
 
   collabora:
-    image: collabora/code:26.04.1.4.1
+    image: collabora/code:26.04.6.2.1
     container_name: collabora
     restart: unless-stopped
     depends_on:
