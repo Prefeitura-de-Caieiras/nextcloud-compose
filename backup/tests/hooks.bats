@@ -156,6 +156,20 @@ teardown() {
   [[ "$output" != *SEGREDO* ]]
 }
 
+@test "on-success: webhooks com timeout longo (900s), na ordem dada; push com timeout curto" {
+  make_dump
+  export PORTAINER_WEBHOOKS="http://a/api/webhooks/primeiro http://b/api/webhooks/ultimo"
+  export KUMA_PUSH_URL="http://kuma/api/push/x"
+  run sh "$hooks/on-success.sh"
+  [ "$status" -eq 0 ]
+  grep -- '--post-data' "$STUB_LOG" | grep -qF -- '-T 900'
+  ! grep -- '--post-data' "$STUB_LOG" | grep -vqF -- '-T 900'
+  grep -F 'api/push/x' "$STUB_LOG" | grep -qF -- '-T 30'
+  first=$(grep -nF 'primeiro' "$STUB_LOG" | cut -d: -f1)
+  last=$(grep -nF 'ultimo' "$STUB_LOG" | cut -d: -f1)
+  [ "$first" -lt "$last" ]
+}
+
 @test "on-success desliga a manutenção antes do deploy" {
   make_dump
   export PORTAINER_WEBHOOKS="http://a http://b" KUMA_PUSH_URL="http://kuma/api/push/x"
