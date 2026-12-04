@@ -60,6 +60,7 @@ que o `compose.yml` declara como externa.
 
 A `ops` também é dona da rede `proxy` (sub-rede `172.30.0.0/24`), que a `nextcloud` declara
 como externa: com a ordem `ops` > `nextcloud` não é preciso criar nenhuma rede à mão.
+Por isso, a stack `ops` **não pode ser removida enquanto a `nextcloud` estiver no ar**.
 
 Já os volumes externos e os diretórios do host precisam existir antes da primeira subida.
 Num host novo:

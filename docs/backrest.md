@@ -75,12 +75,9 @@ A senha do Backrest e a do restic ficam no cofre de segredos, nunca no Git.
   `autoInitialize`.
 - **Senha:** a do restic, já trocada com `restic key add`/`key remove` (spec §9.4).
 - **Prune:** semanal, domingo 05:00 (`0 5 * * 0`), `maxUnusedPercent` 10.
-- **Check:** semanal, domingo 06:00 (`0 6 * * 0`), só estrutura (`structureOnly`).
-- **Check com leitura de dados:** mensal, `--read-data-subset=10%`. O Backrest só tem uma política
-  de check por repositório. Por isso esse check roda pela interface: repositório → *Run Command* →
-  `check --read-data-subset=10%`, no primeiro domingo do mês, conforme o runbook. A alternativa
-  automática é trocar `structureOnly` por `readDataSubsetPercent: 2.5` no check semanal (cerca de
-  10% por mês, em amostras sorteadas).
+- **Check:** semanal, domingo 06:00 (`0 6 * * 0`), com leitura de dados: `readDataSubsetPercent: 2.5`
+  (amostra sorteada de 2,5% dos dados por semana, cerca de 10% por mês). É automático (decisão R13):
+  nenhuma etapa manual mensal.
 
 ## Plano `nextcloud`
 
@@ -147,7 +144,7 @@ o arquivo preenchido: ele contém a senha do restic e o hash da senha do Backres
       },
       "checkPolicy": {
         "schedule": {"cron": "0 6 * * 0", "clock": "CLOCK_LOCAL"},
-        "structureOnly": true
+        "readDataSubsetPercent": 2.5
       }
     }
   ],
