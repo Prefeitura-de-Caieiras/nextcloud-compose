@@ -5,7 +5,7 @@ Cenário: servidor perdido, com o NAS QNAP e o repositório restic intactos. Sem
 ## Do que se precisa
 
 - Servidor novo com Docker, acesso ao NAS (share SMB/CIFS do QNAP em `/mnt/backup`) e o IP público apontando para ele (portas 80, 443, 3478, 5349, UDP 49160-49200 e 20000-20499).
-- Cofre KeePassXC: senha do restic, senha do Backrest e valores de todas as variáveis das stacks.
+- Cofre Bitwarden (ou o export criptografado dele): senha do restic, senha do Backrest e valores de todas as variáveis das stacks.
 - Este repositório (público).
 
 ## Roteiro

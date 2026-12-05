@@ -4,7 +4,7 @@
 
 ## Onde ficam
 
-- **Cofre:** KeePassXC, com **2 cópias** do arquivo em locais distintos (ex.: pendrive do mantenedor e cofre da TI), com a senha-mestra guardada separadamente.
+- **Cofre:** Bitwarden, numa **organização/coleção compartilhada** com a TI (não só no cofre pessoal do mantenedor), mais um **export criptografado** guardado em local separado.
 - **Produção:** variáveis das stacks no Portainer (somente o admin edita). Nunca no Git, nunca em log. O `.env.example` só lista nomes.
 - **Backrest:** a senha do restic fica no `config.json` do volume `backrest-config`.
 

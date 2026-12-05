@@ -73,6 +73,9 @@ A senha do Backrest e a do restic ficam no cofre de segredos, nunca no Git.
 
 - **Tipo:** repositório local, URI `/repo`. É o repositório restic existente: **não** use
   `autoInitialize`.
+- **GUID:** obrigatório quando não se usa `autoInitialize`; sem ele o Backrest não carrega a
+  configuração e reinicia em loop (`guid is required`). É o campo `"id"` de
+  `restic -r /mnt/backup/backup_incremental cat config` (não é segredo).
 - **Senha:** a do restic, já trocada com `restic key add`/`key remove` (spec §9.4).
 - **Prune:** semanal, domingo 05:00 (`0 5 * * 0`), `maxUnusedPercent` 10.
 - **Check:** semanal, domingo 06:00 (`0 6 * * 0`), com leitura de dados: `readDataSubsetPercent: 2.5`
@@ -137,6 +140,7 @@ o arquivo preenchido: ele contém a senha do restic e o hash da senha do Backres
     {
       "id": "restic-qnap",
       "uri": "/repo",
+      "guid": "<id do repositório: campo \"id\" de restic cat config>",
       "password": "<senha do restic>",
       "prunePolicy": {
         "schedule": {"cron": "0 5 * * 0", "clock": "CLOCK_LOCAL"},
