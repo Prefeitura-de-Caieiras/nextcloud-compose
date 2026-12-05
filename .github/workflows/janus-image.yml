@@ -41,7 +41,7 @@ jobs:
       - name: Tag da imagem
         id: tag
         run: echo "tag=${JANUS_VERSION}-spreed${SIGNALING_TAG#v}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: https://github.com/strukturag/nextcloud-spreed-signaling.git#${{ env.SIGNALING_TAG }}:docker/janus
           build-args: JANUS_VERSION=${{ env.JANUS_VERSION }}
