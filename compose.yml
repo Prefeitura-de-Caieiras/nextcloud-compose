@@ -95,7 +95,10 @@ services:
     command:
       - sh
       - -c
-      - umask 077 && printf 'requirepass %s\n' "$$REDISCLI_AUTH" > /tmp/redis.conf && exec docker-entrypoint.sh redis-server /tmp/redis.conf
+      - >-
+        umask 077 &&
+        printf 'requirepass %s\n' "$$REDISCLI_AUTH" > /tmp/redis.conf &&
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf
     healthcheck:
       test: ["CMD-SHELL", "[ \"$$(redis-cli ping)\" = PONG ]"]
       interval: 30s
