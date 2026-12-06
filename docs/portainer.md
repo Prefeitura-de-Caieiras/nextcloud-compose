@@ -174,8 +174,8 @@ erro (o push para `.../pendente` falha): não rode backups antes do passo 4.
 - **Name**: `nextcloud`
 - **Compose path**: `compose.yml`
 - **Environment variables**: todas as do `.env.example`, na seção da stack principal:
-  `DOMAIN`, `LAN_IP`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `COLLABORA_USERNAME`,
-  `COLLABORA_PASSWORD`, `COLLABORA_EXTRA_PARAMS`, `WHITEBOARD_JWT_SECRET_KEY` e as cinco
+  `DOMAIN`, `LAN_IP`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `REDIS_PASSWORD`,
+  `COLLABORA_USERNAME`, `COLLABORA_PASSWORD`, `COLLABORA_EXTRA_PARAMS`, `WHITEBOARD_JWT_SECRET_KEY` e as cinco
   `TALK_*` (`TALK_TURN_SECRET`, `TALK_SIGNALING_SECRET`, `TALK_HASHKEY`, `TALK_BLOCKKEY`,
   `TALK_INTERNAL_SECRET`). Gere cada segredo com `openssl rand -hex 16`.
   Use o modo **Advanced mode** para colar tudo de uma vez como `NOME=valor`.
