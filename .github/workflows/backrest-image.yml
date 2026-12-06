@@ -52,7 +52,7 @@ jobs:
             echo "${IMAGE}:sha-${GITHUB_SHA::7}"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: backup
           push: true
