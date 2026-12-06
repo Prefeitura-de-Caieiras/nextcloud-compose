@@ -15,6 +15,7 @@
 | Senha do restic | cofre; repositório no NAS; `config.json` do Backrest | `restic key add`, trocar no Backrest, `restic key remove <antigo>` |
 | Senha do Backrest | cofre; `config.json` | gerar novo bcrypt (ver [backrest.md](backrest.md)) |
 | `POSTGRES_PASSWORD` | stack `nextcloud` | `ALTER USER` no Postgres, variável, `dbpassword` no `config.php`, reaplicar |
+| `REDIS_PASSWORD` | stack `nextcloud` | trocar a variável e reaplicar (redis, Nextcloud e cron são recriados juntos; usuários logados precisam entrar de novo) |
 | `COLLABORA_PASSWORD` | stack `nextcloud` | trocar a variável e reaplicar |
 | `WHITEBOARD_JWT_SECRET_KEY` | stack `nextcloud` | trocar a variável e atualizar no app Whiteboard do Nextcloud |
 | `TALK_TURN_SECRET` | stack `nextcloud` | trocar a variável e rodar `occ talk:turn` com o novo segredo |
