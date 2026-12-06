@@ -18,7 +18,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Instalar ferramentas
         run: |
           sudo apt-get update
@@ -44,7 +44,7 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ci/fake-env.sh && docker compose -f compose.yml config -q
       - run: docker compose -f compose.ops.yml config -q
       - run: ci/check-ports.sh compose.yml
@@ -55,7 +55,7 @@ jobs:
   nginx:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ci/nginx-test.sh
 
   smoke:
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Preparar dados falsos
         run: |
           ci/fake-env.sh
