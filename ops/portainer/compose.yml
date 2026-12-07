@@ -8,9 +8,25 @@ volumes:
 
 services:
   portainer:
-    image: portainer/portainer-ee:3.1.0
+    # Versão que roda em produção. A v3 fica para depois do Nextcloud 35 (regra no renovate.json).
+    image: portainer/portainer-ee:2.39.1
     container_name: portainer
     restart: unless-stopped
+    # No nível INFO, cada deploy por Git grava no log ("Stack deployment output") TODAS as
+    # variáveis da stack em texto puro, senhas e tokens incluídos. WARN corta essa linha.
+    # Ver docs/portainer.md §8.
+    command:
+      - --log-level=WARN
+    # Rotação do log: o que vazar mesmo assim (ex.: saída de um deploy com erro) some sozinho.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    # Para ocultar este container (e o log dele) dos usuários não-admin na interface:
+    # Settings > Hidden containers, com a label abaixo (docs/portainer.md §8).
+    labels:
+      ocultar-no-portainer: "true"
     ports:
       # Só na LAN, em HTTPS (certificado autoassinado).
       - "${LAN_IP:?defina LAN_IP}:9443:9443"

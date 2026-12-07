@@ -278,3 +278,29 @@ Fora do fluxo de webhook; é manual e raro.
 4. Entre em `https://<LAN_IP>:9443` e confira que as stacks e a licença seguem íntegras.
 
 Os dados ficam no volume `portainer-data`, que o `up -d` preserva.
+
+## 8. Log do Portainer sem segredos
+
+No nível de log padrão (INFO), **cada deploy por Git grava no log do container todas as
+variáveis da stack em texto puro**: senhas, segredos do Talk e as URLs com token
+(`PORTAINER_WEBHOOKS`, `KUMA_PUSH_URL`). Quem lê o log, seja pelo `docker logs portainer`, seja
+pela interface, vê tudo. Descoberto em 2026-12-07.
+
+O `ops/portainer/compose.yml` trata disso assim:
+
+- `--log-level=WARN`: corta a linha INFO com as variáveis. Não há garantia de que um deploy
+  **com erro** não registre a mesma saída num nível mais alto. É redução de risco, não garantia;
+- rotação do log (`max-size: 10m`, `max-file: 3`): o que vazar some sozinho;
+- label `ocultar-no-portainer=true` no container, para escondê-lo dos usuários não-admin.
+
+Depois de aplicar o compose (§7, passo 3; o container é recriado e o log antigo vai junto):
+
+1. **Settings > Hidden containers**: adicione a label `ocultar-no-portainer` com o valor `true`
+   e salve.
+2. Confira se nenhuma linha nova traz variáveis (deve imprimir `0` depois do próximo deploy):
+
+   ```bash
+   docker logs portainer 2>&1 | grep -c 'Stack deployment output'
+   ```
+
+3. Se algum segredo tiver aparecido no log, rotacione-o ([segredos.md](segredos.md)).
