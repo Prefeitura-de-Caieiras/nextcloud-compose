@@ -49,6 +49,8 @@ jobs:
       - run: docker compose -f compose.ops.yml config -q
       - run: ci/check-ports.sh compose.yml
       - run: ci/check-ports.sh compose.ops.yml
+      # Bind de ./ tem de sobreviver ao re-clone da pasta a cada deploy do Portainer.
+      - run: ci/check-relative-binds.sh
       - run: docker compose --env-file .env -f ops/portainer/compose.yml config -q
       - run: ci/check-ports.sh ops/portainer/compose.yml
 

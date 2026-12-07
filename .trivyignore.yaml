@@ -233,3 +233,13 @@ vulnerabilities:
     purls: ["pkg:deb/debian/linux-libc-dev"]
     statement: "correção publicada; aguardando tag nova da imagem upstream"
     expired_at: 2027-01-03
+  # Publicadas em 2026-12-07; presentes também na nextcloud:34.0.6-apache (debian 13.8).
+  # linux-libc-dev só traz os headers do kernel: o container roda sobre o kernel do host.
+  - id: CVE-2026-139281
+    purls: ["pkg:deb/debian/linux-libc-dev"]
+    statement: "só headers do kernel (o container usa o kernel do host); aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-06
+  - id: CVE-2026-143150
+    purls: ["pkg:deb/debian/linux-libc-dev"]
+    statement: "só headers do kernel (o container usa o kernel do host); aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-06

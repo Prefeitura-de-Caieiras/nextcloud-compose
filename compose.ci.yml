@@ -24,6 +24,10 @@ services:
   certbot:
     profiles: [never]
 
+  # Precisa do socket-proxy (stack ops), que não existe no CI.
+  post-deploy:
+    profiles: [never]
+
   nginx:
     volumes:
       - ${CI_CERTS_DIR:-./.ci-certs}:/etc/letsencrypt:ro

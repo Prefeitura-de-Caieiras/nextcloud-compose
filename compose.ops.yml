@@ -27,14 +27,17 @@ volumes:
   backrest-data:
   backrest-config:
   backrest-cache:
+  backrest-hooks:
   kuma-data:
 
 services:
   socket-proxy:
     # Proxy do socket do Docker com allowlist por método + regex de caminho (o proxy ancora com ^...$).
-    # Só libera o que os hooks usam: exec em nextcloud/postgres (Backrest) e restart do
-    # coturn (deploy-hook do certbot). Todo o resto (criar container, imagens, volumes...)
-    # recebe 403. Só aceita conexões dos containers backrest e certbot. Ver docs/backrest.md.
+    # Só libera o que é usado: exec em nextcloud/postgres (hooks do Backrest), restart do
+    # coturn (deploy-hook do certbot) e restart de nginx, certbot, coturn e janus (post-deploy,
+    # em compose.yml). Todo o resto (criar container, imagens, volumes...) recebe 403. Só
+    # aceita conexões dos containers backrest, certbot e post-deploy; os nomes são resolvidos
+    # a cada requisição, então o post-deploy parado só gera um aviso no log. Ver docs/backrest.md.
     image: wollomatic/socket-proxy:1.14.0
     container_name: socket-proxy
     restart: unless-stopped
@@ -52,15 +55,39 @@ services:
     command:
       - -listenip=0.0.0.0
       - -proxyport=2375
-      - -allowfrom=backrest,certbot
+      - -allowfrom=backrest,certbot,post-deploy
       - -shutdowngracetime=5
       # Negociação do cliente docker.
       - -allowHEAD=(/v[0-9.]+)?/_ping
       # _ping/version: cliente docker. O docker exec inspeciona o container alvo
       # (containers/<nome>/json) e lê o código de saída (exec/<id>/json).
       - -allowGET=(/v[0-9.]+)?/(_ping|version|containers/(nextcloud|postgres)/json|exec/[0-9a-f]+/json)
-      # Criar e iniciar exec só em nextcloud e postgres; restart só do coturn.
-      - -allowPOST=(/v[0-9.]+)?/(containers/(nextcloud|postgres)/exec|exec/[0-9a-f]+/start|containers/coturn/restart)
+      # Criar e iniciar exec só em nextcloud e postgres; restart só dos que montam arquivos do repo.
+      # Aspas duplas com "\" no fim da linha: o YAML junta as duas partes sem espaço.
+      - "-allowPOST=(/v[0-9.]+)?/(containers/(nextcloud|postgres)/exec|exec/[0-9a-f]+/start|\
+        containers/(coturn|nginx|certbot|janus)/restart)"
+
+  hooks-sync:
+    # One-shot: o compose o inicia de novo em todo `up`, ou seja, a cada deploy. Copia
+    # backup/hooks para o volume backrest-hooks, que é o que o Backrest monta.
+    # Motivo: a cada deploy o Portainer apaga e clona de novo a pasta da stack. Um bind direto
+    # de ./backup/hooks no Backrest, que só é recriado quando muda, ficaria preso à pasta
+    # antiga, vazia (o backup de 2026-12-07 falhou assim). Cada arquivo entra por rename: um
+    # hook em execução segue lendo a versão antiga até terminar.
+    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.14.1
+    container_name: hooks-sync
+    restart: "no"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        set -eu; cd /src;
+        for f in *; do cp -p "$$f" "/dst/.$$f.new"; mv -f "/dst/.$$f.new" "/dst/$$f"; done;
+        for f in /dst/*; do [ -e "/src/$${f##*/}" ] || rm -f "$$f"; done;
+        echo "hooks-sync: $$(ls /dst | wc -l) arquivos em /hooks"
+    volumes:
+      - ./backup/hooks:/src:ro
+      - backrest-hooks:/dst
 
   backrest:
     # Construída de backup/Dockerfile pelo workflow backrest-image.yml (Backrest + docker-cli).
@@ -68,7 +95,10 @@ services:
     container_name: backrest
     restart: unless-stopped
     depends_on:
-      - socket-proxy
+      socket-proxy:
+        condition: service_started
+      hooks-sync:
+        condition: service_completed_successfully
     networks:
       - ops-internal
       - ops
@@ -83,7 +113,8 @@ services:
       # Repositório restic existente (o mesmo do nxctl antigo), no share do QNAP.
       - /mnt/backup/backup_incremental:/repo
       - /mnt/backup/restores:/restores
-      - ./backup/hooks:/hooks:ro
+      # Volume preenchido pelo hooks-sync (não um bind de ./backup/hooks: ver hooks-sync).
+      - backrest-hooks:/hooks:ro
       - backrest-data:/data
       - backrest-config:/config
       - backrest-cache:/cache

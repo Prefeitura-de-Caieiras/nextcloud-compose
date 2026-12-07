@@ -8,12 +8,17 @@ atualize aqui também.
 ## Como as peças se encaixam
 
 - **Backrest** (`backrest`): roda o restic. A imagem é a oficial com `docker-cli` (`backup/Dockerfile`).
-- **Hooks** (`backup/hooks`, montados em `/hooks`): chamam `occ` e `pg_dump` nos containers
-  `nextcloud` e `postgres` via `DOCKER_HOST=tcp://socket-proxy:2375`.
-- **socket-proxy** (`wollomatic/socket-proxy`): só aceita conexões dos containers `backrest`
-  e `certbot`, e só libera:
+- **Hooks** (`backup/hooks`): chamam `occ` e `pg_dump` nos containers `nextcloud` e
+  `postgres` via `DOCKER_HOST=tcp://socket-proxy:2375`. O Backrest os lê em `/hooks`, que é
+  o volume `backrest-hooks`, não um bind da pasta. A cada deploy o one-shot `hooks-sync` copia
+  `backup/hooks` para esse volume. Motivo: o Portainer apaga e clona de novo a pasta da stack
+  em todo deploy, e um bind direto deixaria o Backrest (que só é recriado quando muda) preso à
+  pasta antiga, vazia. O backup de 2026-12-07 falhou assim (ver [portainer.md](portainer.md) §5).
+- **socket-proxy** (`wollomatic/socket-proxy`): só aceita conexões dos containers `backrest`,
+  `certbot` e `post-deploy`, e só libera:
   - `exec` em `nextcloud` e `postgres`;
   - restart do `coturn` (hook de deploy do certbot);
+  - restart de `nginx`, `certbot`, `coturn` e `janus` (one-shot `post-deploy`, a cada deploy);
   - `_ping`, `version` e a leitura (`GET .../json`) de `nextcloud`, `postgres` e dos execs.
 
   Todo o resto (criar container, imagens, volumes, outros containers) recebe 403. Se um hook
@@ -109,7 +114,7 @@ A senha do Backrest e a do restic ficam no cofre de segredos, nunca no Git.
     decide a ordem dos hooks;
   - confere se o dump existe, é `-Fc` e tem menos de 24h;
   - faz o push do Uptime Kuma;
-  - chama os webhooks do Portainer, na ordem de `PORTAINER_WEBHOOKS` (`nextcloud` primeiro, `ops` por último: o redeploy da `ops` recria o próprio Backrest e pode cortar o fim do log da operação), esperando até 900 s por cada um.
+  - chama os webhooks do Portainer, na ordem de `PORTAINER_WEBHOOKS` (`nextcloud` primeiro, `ops` por último: quando a `ops` mudou, o redeploy recria o próprio Backrest e pode cortar o fim do log da operação), esperando até 900 s por cada um.
 
   Se a manutenção não desligar ou o dump não servir, **não** há push nem deploy, e o hook sai
   com erro (notificação). O Uptime Kuma também alerta quando o push não chega.
