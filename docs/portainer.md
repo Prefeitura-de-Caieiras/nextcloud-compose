@@ -129,6 +129,32 @@ Campos comuns:
 - **Enable relative path volumes**: **ligado**, com **Local filesystem path** =
   `/opt/portainer/compose`. O `compose.yml` usa `./proxy`, `./talk`, `./certbot` e o
   `compose.ops.yml` usa `./backup/hooks`.
+
+  **Atenção: a cada deploy o Portainer apaga e clona de novo a pasta da stack** (em
+  `/opt/portainer/compose/portainer-compose-unpacker/stacks/<stack>/`). O compose só recria
+  os containers cuja configuração mudou. Os outros continuam rodando presos à pasta antiga,
+  já apagada: veem uma pasta vazia e nunca recebem a config nova. Foi assim que o backup de
+  2026-12-07 falhou (o Backrest ficou sem hooks) e que o nginx parou de recarregar. Por isso:
+  - **stack `nextcloud`:** o one-shot `post-deploy` reinicia `nginx`, `certbot`, `coturn` e
+    `janus` em todo deploy. O restart refaz os binds pelo caminho, que já aponta para o clone
+    novo. Isso também vale para o **Pull and redeploy** manual: o nginx fica alguns segundos
+    fora do ar;
+  - **stack `ops`:** o one-shot `hooks-sync` copia os hooks para o volume `backrest-hooks`,
+    que é o que o Backrest monta;
+  - **bind novo de `./`:** o serviço tem de ser one-shot ou entrar na lista do `post-deploy`.
+    O CI barra o resto (`ci/check-relative-binds.sh`).
+
+  Para conferir se algum container ficou preso a uma pasta apagada (deve imprimir nada):
+
+  ```bash
+  for c in $(docker ps --format '{{.Names}}'); do
+    for d in $(docker inspect "$c" --format '{{range .Mounts}}{{if eq .Type "bind"}}{{.Destination}} {{end}}{{end}}'); do
+      [ "$(docker exec "$c" stat -c %h "$d" 2>/dev/null)" = 0 ] && echo "preso: $c $d"
+    done
+  done
+  ```
+
+  Se aparecer algum, `docker restart <container>` resolve na hora.
 - **GitOps updates**: ligado, mecanismo **Webhook**. **Polling (Fetch interval) desligado.**
   Em **Re-pull image** e **Force redeployment** deixe como o padrão, a menos que se queira
   forçar o pull das imagens a cada deploy.

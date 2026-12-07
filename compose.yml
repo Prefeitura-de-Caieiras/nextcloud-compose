@@ -315,3 +315,34 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt
       - acme-webroot:/var/www/acme
       - ./certbot/deploy-hook.sh:/hooks/deploy-hook.sh:ro
+
+  post-deploy:
+    # One-shot: o compose o inicia de novo em todo `up`, ou seja, a cada deploy. Reinicia os
+    # containers que montam arquivos do repositório (./proxy, ./certbot, ./talk).
+    # Motivo: a cada deploy o Portainer apaga e clona de novo a pasta da stack. Quem não é
+    # recriado fica preso à pasta antiga, já apagada (o nginx parou de recarregar assim em
+    # 2026-12-06). O restart refaz os binds pelo caminho, que já aponta para o clone novo, e
+    # aplica a config nova. Fala com o Docker só pelo socket-proxy (allowlist em compose.ops.yml).
+    # Novo bind de ./ em compose.yml: incluir o serviço na lista abaixo (ci/check-relative-binds.sh).
+    # Imagem do nginx só por já ter curl (evita mais uma imagem para atualizar).
+    image: nginx:1.30.8-alpine
+    container_name: post-deploy
+    restart: "no"
+    depends_on:
+      - nginx
+      - certbot
+      - coturn
+      - janus
+    networks:
+      - ops-internal
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        rc=0;
+        for c in nginx certbot coturn janus; do
+        if curl -fsS -X POST --max-time 120 --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null
+        "http://socket-proxy:2375/containers/$$c/restart";
+        then echo "post-deploy: $$c reiniciado";
+        else echo "post-deploy: falha ao reiniciar $$c" >&2; rc=1; fi;
+        done;
+        exit $$rc

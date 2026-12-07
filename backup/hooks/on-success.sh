@@ -7,8 +7,8 @@
 #      não tem o banco: nada de push nem deploy;
 #   3. GET em KUMA_PUSH_URL (heartbeat "backup ok" do push monitor);
 #   4. POST em cada URL de PORTAINER_WEBHOOKS (separadas por espaço, na ordem dada):
-#      deploy pós-backup. A da stack nextcloud vem primeiro e a da ops por último: o
-#      redeploy da ops recria o próprio container do Backrest, que roda este hook.
+#      deploy pós-backup. A da stack nextcloud vem primeiro e a da ops por último: quando
+#      a ops mudou, o redeploy recria o próprio container do Backrest, que roda este hook.
 # Variável ausente/vazia = etapa pulada (sai com 0). Qualquer falha = status != 0.
 # Só o host das URLs aparece no log: o token está na própria URL.
 set -eu
