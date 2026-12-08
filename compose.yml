@@ -131,6 +131,8 @@ services:
       NEXTCLOUD_TRUSTED_DOMAINS: localhost ${LAN_IP} nextcloud.${DOMAIN}
       PHP_MEMORY_LIMIT: 1G
       PHP_UPLOAD_LIMIT: 16G
+      # OPcache em MB (a imagem usa 128). Com 128 o painel de administração avisou "quase cheio".
+      PHP_OPCACHE_MEMORY_CONSUMPTION: "256"
       TRUSTED_PROXIES: 172.30.0.0/24
       OVERWRITEPROTOCOL: https
       OVERWRITECLIURL: https://nextcloud.caieiras.sp.gov.br
