@@ -91,11 +91,16 @@ services:
       REDISCLI_AUTH: ${REDIS_PASSWORD:?defina REDIS_PASSWORD}
     # A senha vai para um arquivo de config dentro do container, não para a linha de comando
     # (argumentos de processo aparecem no `ps` do host). O entrypoint da imagem ajusta a
-    # permissão do arquivo e roda o redis-server sem root.
+    # permissão do arquivo (dono: redis) e roda o redis-server sem root.
+    # O `rm -f` vem antes porque, num restart do mesmo container, o arquivo já existe com dono
+    # redis em /tmp (sticky). Com fs.protected_regular=2 no host, o root não pode recriá-lo
+    # ("Permission denied"), mas pode apagá-lo. Sem isso, o redis caiu em loop no reboot de
+    # 2026-12-09.
     command:
       - sh
       - -c
       - >-
+        rm -f /tmp/redis.conf &&
         umask 077 &&
         printf 'requirepass %s\n' "$$REDISCLI_AUTH" > /tmp/redis.conf &&
         exec docker-entrypoint.sh redis-server /tmp/redis.conf
