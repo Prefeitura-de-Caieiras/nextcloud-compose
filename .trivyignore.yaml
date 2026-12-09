@@ -243,3 +243,9 @@ vulnerabilities:
     purls: ["pkg:deb/debian/linux-libc-dev"]
     statement: "só headers do kernel (o container usa o kernel do host); aguardando tag nova da imagem upstream"
     expired_at: 2027-01-06
+  # Publicada em 2026-12-09; no louislam/uptime-kuma:2.5.13 (última 2.x; a 3.0 é beta). O driver
+  # mongodb só é usado por monitores do tipo MongoDB, que não existem aqui.
+  - id: CVE-2026-126837
+    purls: ["pkg:npm/mongodb"]
+    statement: "driver só usado por monitor MongoDB (não usado); aguardando tag nova da imagem upstream"
+    expired_at: 2027-01-08
