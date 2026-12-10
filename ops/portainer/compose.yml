@@ -9,7 +9,7 @@ volumes:
 services:
   portainer:
     # Versão que roda em produção. A v3 fica para depois do Nextcloud 35 (regra no renovate.json).
-    image: portainer/portainer-ee:2.39.1
+    image: portainer/portainer-ee:2.45.5
     container_name: portainer
     restart: unless-stopped
     # No nível INFO, cada deploy por Git grava no log ("Stack deployment output") TODAS as
