@@ -305,7 +305,7 @@ services:
       TALK_TURN_SECRET: ${TALK_TURN_SECRET:?defina TALK_TURN_SECRET}
 
   certbot:
-    image: certbot/certbot:v5.10.0
+    image: certbot/certbot:v5.11.0
     container_name: certbot
     restart: unless-stopped
     # Tenta renovar a cada 12h; o deploy-hook reinicia o coturn quando há certificado novo
