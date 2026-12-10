@@ -40,7 +40,7 @@ volumes:
 
 services:
   nginx:
-    image: nginx:1.30.8-alpine
+    image: nginx:1.30.9-alpine
     container_name: nginx
     restart: unless-stopped
     # Recarrega a cada 6h para pegar certificados renovados.
@@ -332,7 +332,7 @@ services:
     # aplica a config nova. Fala com o Docker só pelo socket-proxy (allowlist em compose.ops.yml).
     # Novo bind de ./ em compose.yml: incluir o serviço na lista abaixo (ci/check-relative-binds.sh).
     # Imagem do nginx só por já ter curl (evita mais uma imagem para atualizar).
-    image: nginx:1.30.8-alpine
+    image: nginx:1.30.9-alpine
     container_name: post-deploy
     restart: "no"
     depends_on:
