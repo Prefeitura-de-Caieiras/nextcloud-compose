@@ -74,7 +74,7 @@ services:
     # de ./backup/hooks no Backrest, que só é recriado quando muda, ficaria preso à pasta
     # antiga, vazia (o backup de 2026-12-07 falhou assim). Cada arquivo entra por rename: um
     # hook em execução segue lendo a versão antiga até terminar.
-    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.14.1
+    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.15.1
     container_name: hooks-sync
     restart: "no"
     network_mode: none
@@ -91,7 +91,7 @@ services:
 
   backrest:
     # Construída de backup/Dockerfile pelo workflow backrest-image.yml (Backrest + docker-cli).
-    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.14.1
+    image: ghcr.io/prefeitura-de-caieiras/nextcloud-backrest:v1.15.1
     container_name: backrest
     restart: unless-stopped
     depends_on:
