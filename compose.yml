@@ -112,7 +112,7 @@ services:
 
   nextcloud:
     # Igual à produção (occ status: 34.0.4). Nunca abaixo dela: o Nextcloud não faz downgrade.
-    image: nextcloud:34.0.4-apache
+    image: nextcloud:34.0.7-apache
     container_name: nextcloud
     restart: unless-stopped
     depends_on:
@@ -157,7 +157,7 @@ services:
 
   cron:
     # Igual à produção (occ status: 34.0.4). Nunca abaixo dela: o Nextcloud não faz downgrade.
-    image: nextcloud:34.0.4-apache
+    image: nextcloud:34.0.7-apache
     container_name: nextcloud-cron
     restart: unless-stopped
     entrypoint: /cron.sh
