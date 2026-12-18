@@ -222,7 +222,7 @@ services:
   janus:
     # Janus 1.3.0 construído pelo workflow janus-image.yml a partir de
     # strukturag/nextcloud-spreed-signaling v2.2.0 (docker/janus/Dockerfile).
-    image: ghcr.io/prefeitura-de-caieiras/janus:1.3.0-spreed2.2.0
+    image: ghcr.io/prefeitura-de-caieiras/janus:1.3.0-spreed2.2.1
     container_name: janus
     restart: unless-stopped
     command: ["janus"]
