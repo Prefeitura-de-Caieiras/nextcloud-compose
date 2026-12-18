@@ -14,7 +14,8 @@ O Nextcloud não abre, o Uptime Kuma alertou (`status.php`, Collabora, signaling
 4. Se `nginx` estiver parado ou reiniciando: selecione-o e clique em **Restart**. ![captura](img/portainer-restart.png)
 5. Se `postgres` ou `redis` estiver com problema: **Restart** neles, aguarde 2 minutos e depois dê **Restart** no `nextcloud`.
 6. Se só Collabora ou Whiteboard: siga [reiniciar Collabora/Whiteboard](reiniciar-collabora-whiteboard.md). Se for videochamada: [videochamada](videochamada.md).
-7. Se algum container ficar reiniciando, abra-o, clique em **Logs** e copie as últimas 50 linhas para enviar ao mantenedor. ![captura](img/portainer-logs.png)
+7. Se todos os containers estão `running`/`healthy` mas o Nextcloud mostra "erro interno do servidor", a causa costuma ser o AD: siga [usuário não consegue entrar](usuario-nao-entra.md), passo 6.
+8. Se algum container ficar reiniciando, abra-o, clique em **Logs** e copie as últimas 50 linhas para enviar ao mantenedor. ![captura](img/portainer-logs.png)
 
 ## Como saber que deu certo
 Os monitores do Uptime Kuma voltam a verde e `https://nextcloud.caieiras.sp.gov.br` abre a tela de login.
