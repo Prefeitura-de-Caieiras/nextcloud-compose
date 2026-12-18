@@ -244,7 +244,7 @@ services:
       - ./talk/janus/janus.plugin.videoroom.jcfg:/usr/local/etc/janus/janus.plugin.videoroom.jcfg:ro
 
   signaling:
-    image: strukturag/nextcloud-spreed-signaling:2.2.0
+    image: strukturag/nextcloud-spreed-signaling:2.2.1
     container_name: signaling
     restart: unless-stopped
     depends_on:
