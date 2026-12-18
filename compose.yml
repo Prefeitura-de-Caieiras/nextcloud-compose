@@ -178,7 +178,7 @@ services:
       REDIS_HOST_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD}
 
   collabora:
-    image: collabora/code:26.04.6.2.1
+    image: collabora/code:26.04.7.1.1
     container_name: collabora
     restart: unless-stopped
     depends_on:
