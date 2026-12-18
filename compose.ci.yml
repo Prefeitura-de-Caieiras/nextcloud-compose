@@ -50,7 +50,7 @@ services:
   # A imagem do GHCR só existe depois do workflow janus-image.yml; no PR constrói
   # a partir do upstream na mesma tag fixa.
   janus:
-    build: https://github.com/strukturag/nextcloud-spreed-signaling.git#v2.2.0:docker/janus
+    build: https://github.com/strukturag/nextcloud-spreed-signaling.git#v2.2.1:docker/janus
     pull_policy: build
 
   coturn:
