@@ -134,7 +134,7 @@ services:
       KUMA_PUSH_URL: ${KUMA_PUSH_URL:?defina KUMA_PUSH_URL}
 
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.13
+    image: louislam/uptime-kuma:2.5.14
     container_name: uptime-kuma
     restart: unless-stopped
     networks:
